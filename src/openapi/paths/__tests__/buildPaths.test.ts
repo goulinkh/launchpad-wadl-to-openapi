@@ -134,29 +134,28 @@ describe("buildPaths", () => {
     };
     const manualPaths = buildPaths(manual);
 
-    it("emits an addressable templated entry with a real path-param example", () => {
-      const base = manualPaths["/{distribution}"] as Record<string, LooseOp>;
+    it("keys an addressable entry by its concrete example URL, no path variable", () => {
+      // distribution's example is "ubuntu" -> path key "/ubuntu".
+      const base = manualPaths["/ubuntu"] as Record<string, LooseOp>;
       const getOp = base.get as LooseOp;
-      const pathParam = (getOp.parameters as OpenApiSchema[])[0] as Record<
-        string,
-        unknown
-      >;
-      expect(pathParam.name).toBe("distribution");
-      expect(pathParam.in).toBe("path");
-      expect(pathParam.example).toBe("ubuntu");
+      expect(getOp.parameters).toBeUndefined();
       expect(Object.keys(base)).toEqual(["get"]);
+      expect(manualPaths["/{distribution}"]).toBeUndefined();
     });
 
-    it("attaches the path param to a templated resource's named op", () => {
-      const named = manualPaths["/{distribution}?ws.op=getThing"] as Record<
+    it("keys a named op on the concrete example URL without a path variable", () => {
+      const named = manualPaths["/ubuntu?ws.op=getThing"] as Record<
         string,
         LooseOp
       >;
-      expect(paramNames(named.get as LooseOp)).toContain("distribution");
+      expect(named.get).toBeDefined();
+      expect(paramNames(named.get as LooseOp)).not.toContain("distribution");
     });
 
     it("skips a non-addressable entry type entirely", () => {
-      expect(manualPaths["/{widget}"]).toBeUndefined();
+      expect(Object.keys(manualPaths).some((k) => k.includes("widget"))).toBe(
+        false,
+      );
     });
   });
 });

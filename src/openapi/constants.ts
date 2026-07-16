@@ -107,8 +107,9 @@ export const HYPERMEDIA_NOTE =
   "Generated from the Launchpad WADL description. Launchpad exposes a " +
   "hypermedia web service: resource URLs are discovered at runtime from the " +
   "service root and from links in other resources. Top-level collections use " +
-  "their real service-root URLs; other resource types use a templated path " +
-  "parameter (e.g. `/{branch}`) whose example is a real instance. Named " +
+  "their real service-root URLs; other resource types are shown at a real " +
+  "example instance URL (e.g. `/ubuntu/+archive/primary`) so requests resolve " +
+  "as sent. Named " +
   "operations are invoked with a `ws.op` argument on the resource URL, and " +
   "each is exposed here as its own endpoint keyed by that value (e.g. " +
   "`/people?ws.op=find`) so it carries its own parameters and response schema. " +

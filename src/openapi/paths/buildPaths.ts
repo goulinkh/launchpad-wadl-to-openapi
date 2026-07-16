@@ -34,11 +34,11 @@ const STANDARD_METHODS: Record<string, true> = {
  *
  * The service root maps to `/`. Top-level collections and singletons use their
  * real runtime URL from the service-root links (e.g. `/distros`, `/+git`,
- * `/people/+me`); other resource types use a templated path parameter (e.g.
- * `/{distribution}`) carrying a real example value. Standard read/write methods
- * live on the base path, and each named operation is its own endpoint keyed by
- * its `ws.op` value (e.g. `/people?ws.op=find`) so it carries its own
- * parameters and response schema while still producing a correct request URL.
+ * `/people/+me`); other resource types are keyed by a real example instance URL
+ * (e.g. `/ubuntu/+archive/primary`) so every request resolves as sent. Standard
+ * read/write methods live on the base path, and each named operation is its own
+ * endpoint keyed by its `ws.op` value (e.g. `/people?ws.op=find`) so it carries
+ * its own parameters and response schema while producing a correct request URL.
  * Special (`service-root`, `HostedFile`, `ScalarValue`) and collection page
  * resource types are skipped.
  */
@@ -70,22 +70,14 @@ export default function buildPaths(
     const segment = context.toplevel[rtId];
     const isToplevel = segment !== undefined && segment !== "";
     // Non-top-level entry types are reached only through a runtime link. Emit a
-    // callable endpoint only when a real example URL is known, so every path in
-    // the document resolves; the type's schema is still emitted in components.
-    if (!isToplevel && EXAMPLE_BY_RESOURCE[rtId] === undefined) {
+    // callable endpoint only when a real example URL is known, keyed by that
+    // concrete instance URL so requests resolve as sent (Scalar's client does
+    // not substitute path variables); the type's schema is still emitted.
+    const example = EXAMPLE_BY_RESOURCE[rtId];
+    if (!isToplevel && example === undefined) {
       continue;
     }
-    const base = isToplevel ? `/${segment}` : `/{${rtId}}`;
-    const pathParam: OpenApiSchema | undefined = isToplevel
-      ? undefined
-      : {
-          name: rtId,
-          in: "path",
-          required: true,
-          description: `URL path of the ${rtId} resource (assigned at runtime; the example is a real instance).`,
-          schema: { type: "string" },
-          example: EXAMPLE_BY_RESOURCE[rtId],
-        };
+    const base = isToplevel ? `/${segment}` : `/${example}`;
     const resourceTypeDoc = collectDocText(resourceType);
     const baseItem: OpenApiPathItem = {};
     for (const method of toArray<WadlNode>(resourceType.method as WadlNode[])) {
@@ -101,7 +93,7 @@ export default function buildPaths(
             httpMethod,
             resourceTypeId: rtId,
             resourceTypeDoc,
-            pathParam,
+            pathParam: undefined,
             schemas: context.schemas,
           });
         }
@@ -112,7 +104,7 @@ export default function buildPaths(
         method,
         wsOp,
         resourceTypeId: rtId,
-        pathParam,
+        pathParam: undefined,
         schemas: context.schemas,
       });
     }
