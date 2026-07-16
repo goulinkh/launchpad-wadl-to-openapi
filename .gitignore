@@ -1,6 +1,8 @@
 node_modules/
 dist/
+coverage/
 
-# Generated OpenAPI specs (reproducible via the CLI)
+# Generated Scalar site and specs (reproducible via the CLI / CI)
+public/
 *.openapi.yaml
 *.openapi.json

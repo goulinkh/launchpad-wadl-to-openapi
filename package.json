@@ -1,26 +1,43 @@
 {
   "name": "launchpad-wadl-to-openapi",
   "version": "1.0.0",
-  "description": "Fetch a Launchpad WADL description and convert it to an OpenAPI 3.0 specification.",
+  "description": "Fetch a Launchpad WADL description, convert it to an OpenAPI 3.0 spec, and publish a Scalar API reference site.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
+  "private": true,
   "bin": {
-    "launchpad-wadl-to-openapi": "src/wadl-to-openapi.ts"
+    "launchpad-wadl-to-openapi": "./src/index.ts"
+  },
+  "engines": {
+    "node": ">=22.6"
+  },
+  "imports": {
+    "#wadl": "./src/wadl/index.ts",
+    "#openapi": "./src/openapi/index.ts",
+    "#render": "./src/render/index.ts",
+    "#site": "./src/site/index.ts",
+    "#cli": "./src/cli/index.ts"
   },
   "scripts": {
-    "start": "node src/wadl-to-openapi.ts",
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "start": "node src/index.ts",
+    "generate": "node src/index.ts site --output public",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "fast-xml-parser": "^4.5.0",
-    "yaml": "^2.5.0"
+    "better-result": "^2.0.0",
+    "fast-xml-parser": "^5.0.0",
+    "yaml": "^2.5.0",
+    "zod": "^3.23.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "typescript": "^5.6.0"
+    "@vitest/coverage-v8": "^2.1.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
   },
-  "engines": {
-    "node": ">=20"
+  "allowScripts": {
+    "esbuild@0.21.5": true
   }
 }

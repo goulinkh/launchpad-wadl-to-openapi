@@ -1,16 +1,19 @@
 # launchpad-wadl-to-openapi
 
-A standalone TypeScript CLI that fetches the [Launchpad](https://launchpad.net)
-web-service **WADL** description from a running Launchpad instance and converts
-it into an **OpenAPI 3.0** specification (YAML or JSON).
+Fetch the [Launchpad](https://launchpad.net) web-service **WADL** description
+from a running instance, convert it to an **OpenAPI 3.0** specification, and
+publish an interactive **[Scalar](https://scalar.com)** API reference to GitHub
+Pages.
 
-It has no dependency on a Launchpad source checkout — point it at a production
-(or staging) instance and it downloads the live API description over HTTPS.
+- **Live reference:** https://goulinkh.github.io/launchpad-wadl-to-openapi/
+- No Launchpad checkout required — it reads the live API description over HTTPS.
 
 ## Requirements
 
-- Node.js >= 20 (uses the built-in `fetch`), or [Bun](https://bun.sh).
-- Dependencies: `fast-xml-parser`, `yaml` (installed via `npm install`).
+- Node.js **>= 22.6** (the CLI runs TypeScript directly via native type
+  stripping) or a newer LTS. CI and deploys use Node 24.
+- Dependencies: [`better-result`](https://github.com/dmmulroy/better-result),
+  `zod`, `fast-xml-parser`, `yaml`.
 
 ## Install
 
@@ -20,73 +23,101 @@ npm install
 
 ## Usage
 
-Run directly with a TypeScript-aware runtime (Node >= 22 or Bun run TS natively;
-otherwise use `npx tsx src/wadl-to-openapi.ts`):
+The CLI has two commands. It runs the `.ts` sources directly — no build step.
+
+### `convert` — one OpenAPI spec
 
 ```sh
-# Production "devel" API -> OpenAPI YAML
-node src/wadl-to-openapi.ts --instance launchpad.net --version devel \
-    -o launchpad-devel.openapi.yaml
+# Production "devel" API to YAML on stdout
+node src/index.ts --version devel
 
-# Stable "1.0" API -> JSON
-node src/wadl-to-openapi.ts --version 1.0 --format json \
-    -o launchpad-1.0.openapi.json
+# Stable "1.0" API to a JSON file
+node src/index.ts --version 1.0 --format json -o launchpad-1.0.openapi.json
 
-# Convert a WADL file you already downloaded
-node src/wadl-to-openapi.ts --input development.wadl -o out.yaml
+# Convert a local WADL file
+node src/index.ts --input development.wadl -o out.yaml
+```
 
-# Bun works too
-bun run src/wadl-to-openapi.ts --version beta -o launchpad-beta.openapi.yaml
+### `site` — Scalar reference site
+
+```sh
+# Build public/ with one spec per version + a Scalar index.html
+node src/index.ts site --output public
+npm run generate            # same thing
 ```
 
 ### Options
 
-| Option              | Default        | Description                                                                 |
-| ------------------- | -------------- | --------------------------------------------------------------------------- |
-| `--instance <host>` | `launchpad.net`| Launchpad instance. The API host `api.<host>` is derived automatically.     |
-| `--version <ver>`   | `devel`        | API version: `1.0`, `beta`, or `devel`.                                     |
-| `--api-url <url>`   | —              | Full API root URL, overrides `--instance`/`--version`.                      |
-| `--input <file>`    | —              | Read WADL from a local file instead of fetching.                            |
-| `--output <file>`, `-o` | stdout     | Write the spec to a file.                                                    |
-| `--format <fmt>`    | `yaml`         | Output format: `yaml` or `json`.                                            |
-| `--help`, `-h`      | —              | Show help.                                                                   |
+| Option              | Default          | Description                                                    |
+| ------------------- | ---------------- | ------------------------------------------------------------- |
+| `--instance <host>` | `launchpad.net`  | Launchpad instance; the API host `api.<host>` is derived.     |
+| `--version <ver>`   | `devel`          | API version for `convert`: `1.0`, `beta`, `devel`.            |
+| `--versions <list>` | `1.0,beta,devel` | Comma-separated versions for `site`.                          |
+| `--api-url <url>`   | —                | Full API root URL; overrides `--instance`/`--version`.        |
+| `--input <file>`    | —                | Read WADL from a local file instead of fetching.             |
+| `--output, -o`      | stdout / `public`| Output file (`convert`) or directory (`site`).               |
+| `--format <fmt>`    | `yaml`           | `yaml` or `json`.                                            |
+| `--help, -h`        | —                | Show help.                                                    |
 
-The WADL is fetched from `https://api.<instance>/<version>/` with the
-`Accept: application/vd.sun.wadl+xml` header, exactly as Launchpad clients
-request it.
+## Architecture
 
-## How the conversion maps WADL to OpenAPI
+An application package organised around execution domains, each with its own
+barrel (`index.ts`) and cross-domain imports via Node subpath imports (`#wadl`,
+`#openapi`, …). Fallible work returns a `better-result` `Result`; every domain
+owns its `TaggedError` types in `errors.ts`.
+
+```
+src/
+├── index.ts            # bin entry: runCli, exit non-zero on error
+├── wadl/               # #wadl   locate, fetch, parse WADL  → WadlApplication
+├── openapi/            # #openapi convert WADL → OpenApiDocument
+│   ├── xml/            #         reading primitives (readAttr, toArray, …)
+│   ├── param/ ref/     #         shared cross-cluster helpers
+│   ├── schema/ paths/  #         schema and path builders
+│   └── document/       #         convertWadl, buildInfo, buildTags
+├── render/             # #render  serialize document → YAML/JSON
+├── site/               # #site    Scalar index.html + spec files
+└── cli/                # #cli     args → validate (zod) → run convert/site
+    ├── args/ io/ run/  #         parse, file I/O, command runners
+```
+
+## How the WADL maps to OpenAPI
 
 Launchpad is a **hypermedia** service: resource URLs are discovered at runtime
-from the service root and from links in other resources, rather than being
-fixed URI templates. This tool therefore models the API as follows:
+from the service root and from links in other resources, not from fixed URI
+templates. The converter models this as:
 
 - **Representations → schemas.** Every JSON representation (`*-full`, `*-diff`,
-  `*-page`, `service-root-json`, ...) becomes a reusable schema under
-  `components/schemas`. Links become `string`/`format: uri` properties
-  (annotated with `x-lp-resource-type`); WADL `<option>` sets become `enum`s;
-  `required` params are preserved.
-- **Top-level collections** reachable from the service root keep their concrete
-  path (e.g. `/branches`).
-- **Other resource types** are modelled with a single templated path parameter
-  (e.g. `/{branch}`) standing for the runtime URL path of a resource of that
-  type.
-- **Named operations** (invoked by adding a `ws.op` query argument to a
-  resource URL) are emitted as distinct sub-paths for uniqueness
-  (e.g. `/branches/getByUniqueName`), keeping `ws.op` as a required, fixed-value
-  query parameter so the real invocation stays unambiguous. GET named ops use
-  query parameters; POST named ops use an
-  `application/x-www-form-urlencoded` request body, mirroring lazr.restful.
+  `*-page`, `service-root-json`, …) becomes a `components/schemas` entry. Links
+  become `string`/`format: uri` (annotated `x-lp-resource-type`); `<option>`
+  sets become enums; `required` params are preserved.
+- **Top-level collections** keep concrete paths (`/branches`); other resource
+  types use a templated path parameter (`/{branch}`) for the runtime URL.
+- **Named operations** (`ws.op`) become distinct sub-paths for uniqueness
+  (`/branches/getByUniqueName`), with `ws.op` kept as a required, fixed-value
+  query parameter. GET named ops use query params; POST named ops use an
+  `application/x-www-form-urlencoded` request body.
 
-`servers[0].url` is taken from the WADL's `resources/@base`, so a spec fetched
-from production points at `https://api.launchpad.net/<version>`.
+`servers[0].url` comes from the WADL `resources/@base`, so a spec generated from
+production points at `https://api.launchpad.net/<version>`.
 
-## Validation
+## Development
 
-The generated documents validate against the official OpenAPI 3.0 meta-schema
-(`https://spec.openapis.org/oas/3.0/schema`). You can also open them in
-[editor.swagger.io](https://editor.swagger.io) or lint them with
-`redocly lint` / `openapi-spec-validator`.
+```sh
+npm run typecheck        # tsc --noEmit
+npm test                 # vitest run
+npm run test:coverage    # vitest run --coverage (>= 95% thresholds)
+```
+
+Code follows the standards in [`docs/code-standards/`](docs/code-standards/);
+see [`agent.md`](agent.md) for the routing map. Tests live in `__tests__/`
+beside their source with shared fixtures in `testing/`.
+
+## Deployment
+
+`.github/workflows/deploy.yml` runs on every push to `master`: it generates the
+Scalar site from `launchpad.net` and publishes it to GitHub Pages.
+`.github/workflows/ci.yml` runs typecheck and coverage on pushes and PRs.
 
 ## License
 
