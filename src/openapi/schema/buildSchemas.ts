@@ -13,10 +13,16 @@ import buildRepresentationSchema from "./buildRepresentationSchema.ts";
 export default function buildSchemas(
   representations: Record<string, WadlNode>,
 ): Record<string, OpenApiSchema> {
+  const schemaIds: Record<string, true> = {};
+  for (const [id, representation] of Object.entries(representations)) {
+    if (readAttr(representation, "mediaType") === JSON_MEDIA_TYPE) {
+      schemaIds[id] = true;
+    }
+  }
   const schemas: Record<string, OpenApiSchema> = {};
   for (const [id, representation] of Object.entries(representations)) {
     if (readAttr(representation, "mediaType") === JSON_MEDIA_TYPE) {
-      schemas[id] = buildRepresentationSchema(representation);
+      schemas[id] = buildRepresentationSchema(representation, schemaIds);
     }
   }
   return schemas;

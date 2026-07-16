@@ -8,7 +8,11 @@ describe("buildSchemas", () => {
     const representations = {
       "person-full": {
         "@_mediaType": "application/json",
-        param: { "@_name": "name", "@_path": "$['name']", "@_required": "true" },
+        param: {
+          "@_name": "name",
+          "@_path": "$['name']",
+          "@_required": "true",
+        },
       },
       "person-xhtml": { "@_mediaType": "application/xhtml+xml" },
     };
@@ -51,6 +55,12 @@ describe("buildSchemas", () => {
       format: "uri",
       "x-lp-resource-type": "person",
       description: "The canonical link to this resource.",
+    });
+    expect(
+      (schemas["person-page"]!.properties as Record<string, unknown>).entries,
+    ).toEqual({
+      type: "array",
+      items: { $ref: "#/components/schemas/person-full" },
     });
   });
 });
