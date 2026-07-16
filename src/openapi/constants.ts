@@ -81,12 +81,13 @@ export const INTEGER_PARAM_NAMES: Record<string, true> = {
   start: true,
 };
 
-/** Appended to the info description to explain the hypermedia path model. */
+/** Appended to the info description to explain the path model. */
 export const HYPERMEDIA_NOTE =
   "Generated from the Launchpad WADL description. Launchpad exposes a " +
   "hypermedia web service: resource URLs are discovered at runtime from the " +
-  "service root and from links in other resources. Templated path parameters " +
-  "(e.g. `/{branch}`) stand for the runtime URL path of a resource of that " +
-  "type. Named operations are invoked by sending the documented HTTP method " +
-  "to the resource URL with a `ws.op` query argument; each is shown here as a " +
-  "sub-path for uniqueness.";
+  "service root and from links in other resources. Top-level collections use " +
+  "their real service-root URLs; other resource types use a templated path " +
+  "parameter (e.g. `/{branch}`) whose example is a real instance. Named " +
+  "operations are invoked with a `ws.op` argument on the same resource URL, so " +
+  "they are merged into that URL's GET (query) or POST (form body) and " +
+  "selected via the `ws.op` parameter. Parameter examples are placeholders.";

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { parseWadl } from "#wadl";
 import type { WadlNode } from "#wadl";
 import buildContext from "../../document/buildContext.ts";
-import type { OpenApiSchema } from "../../types.ts";
+import type { OpenApiOperation, OpenApiSchema } from "../../types.ts";
 import { sampleWadl } from "../../../../testing/fixtures.ts";
 import buildMergedGet from "../buildMergedGet.ts";
 
@@ -23,13 +23,39 @@ const branchPathParam: OpenApiSchema = {
   schema: { type: "string" },
 };
 
-// buildMergedGet returns the loose Record-based operation; navigate it loosely.
-const build = (args: Parameters<typeof buildMergedGet>[0]): Record<string, any> =>
-  buildMergedGet(args) as Record<string, any>;
+// The operation is a loose Record; narrow nested reads rather than casting.
+const rec = (value: unknown): Record<string, unknown> => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error(`expected object, got ${String(value)}`);
+  }
+  return value as Record<string, unknown>;
+};
+const list = (value: unknown): Record<string, unknown>[] => {
+  if (!Array.isArray(value)) {
+    throw new Error(`expected array, got ${String(value)}`);
+  }
+  return value.map(rec);
+};
+const findParam = (
+  op: OpenApiOperation,
+  name: string,
+): Record<string, unknown> | undefined =>
+  list(op.parameters).find((p) => p.name === name);
+const param = (op: OpenApiOperation, name: string): Record<string, unknown> => {
+  const found = findParam(op, name);
+  if (found === undefined) {
+    throw new Error(`param ${name} not found`);
+  }
+  return found;
+};
+const okResponse = (op: OpenApiOperation): Record<string, unknown> =>
+  rec(rec(op.responses)["200"]);
+const okSchema = (op: OpenApiOperation): unknown =>
+  rec(rec(okResponse(op).content)["application/json"]).schema;
 
 describe("buildMergedGet", () => {
   it("builds a standard-only GET with no ws.op and the standard response ref", () => {
-    const op = build({
+    const op = buildMergedGet({
       resourceTypeId: "person",
       standardGet: method("person", "person-get"),
       namedMethods: [],
@@ -41,17 +67,15 @@ describe("buildMergedGet", () => {
     expect(op.summary).toBe("A person.");
     expect(op.operationId).toBe("person-get");
     expect(op.parameters).toEqual([branchPathParam]);
-    expect(op.parameters.some((p: OpenApiSchema) => p.name === "ws.op")).toBe(
-      false,
-    );
+    expect(list(op.parameters).some((p) => p.name === "ws.op")).toBe(false);
     expect(op.description).toBe("Response contains the default representation.");
-    expect(op.responses["200"].content["application/json"].schema).toEqual({
+    expect(okSchema(op)).toEqual({
       $ref: "#/components/schemas/person-full",
     });
   });
 
   it("builds a named-only GET with a required ws.op enum and example", () => {
-    const op = build({
+    const op = buildMergedGet({
       resourceTypeId: "people",
       standardGet: undefined,
       namedMethods: [method("people", "people-getByName")],
@@ -60,17 +84,13 @@ describe("buildMergedGet", () => {
       schemas: context.schemas,
     });
     expect(op.operationId).toBe("people-get");
-    const wsOp = op.parameters.find((p: OpenApiSchema) => p.name === "ws.op");
-    expect(wsOp).toMatchObject({
+    expect(param(op, "ws.op")).toMatchObject({
       in: "query",
       required: true,
       example: "getByName",
       schema: { type: "string", enum: ["getByName"] },
     });
-    const nameParam = op.parameters.find(
-      (p: OpenApiSchema) => p.name === "name",
-    );
-    expect(nameParam).toMatchObject({
+    expect(param(op, "name")).toMatchObject({
       in: "query",
       required: false,
       description: "The person name.",
@@ -79,13 +99,13 @@ describe("buildMergedGet", () => {
     });
     expect(op.description).toContain("Named GET operations");
     expect(op.description).toContain("`ws.op=getByName`");
-    expect(op.responses["200"].content["application/json"].schema).toEqual({
+    expect(okSchema(op)).toEqual({
       $ref: "#/components/schemas/person-full",
     });
   });
 
   it("makes ws.op optional with no example when a standard GET exists", () => {
-    const op = build({
+    const op = buildMergedGet({
       resourceTypeId: "people",
       standardGet: method("people", "people-get"),
       namedMethods: [method("people", "people-getByName")],
@@ -93,17 +113,17 @@ describe("buildMergedGet", () => {
       resourceTypeDoc: undefined,
       schemas: context.schemas,
     });
-    const wsOp = op.parameters.find((p: OpenApiSchema) => p.name === "ws.op");
+    const wsOp = param(op, "ws.op");
     expect(wsOp.required).toBe(false);
     expect(wsOp.example).toBeUndefined();
     // response ref comes from the standard GET (person-page), not the named one.
-    expect(op.responses["200"].content["application/json"].schema).toEqual({
+    expect(okSchema(op)).toEqual({
       $ref: "#/components/schemas/person-page",
     });
   });
 
   it("dedupes union params shared across named operations", () => {
-    const op = build({
+    const op = buildMergedGet({
       resourceTypeId: "people",
       standardGet: undefined,
       namedMethods: [
@@ -114,14 +134,11 @@ describe("buildMergedGet", () => {
       resourceTypeDoc: undefined,
       schemas: context.schemas,
     });
-    const names = op.parameters.filter(
-      (p: OpenApiSchema) => p.name === "name",
-    );
-    expect(names).toHaveLength(1);
+    expect(list(op.parameters).filter((p) => p.name === "name")).toHaveLength(1);
   });
 
   it("falls back to a body-less response when no ref resolves", () => {
-    const op = build({
+    const op = buildMergedGet({
       resourceTypeId: "person",
       standardGet: undefined,
       namedMethods: [method("person", "person-getMembers")],
@@ -129,9 +146,11 @@ describe("buildMergedGet", () => {
       resourceTypeDoc: undefined,
       schemas: context.schemas,
     });
-    const wsOp = op.parameters.find((p: OpenApiSchema) => p.name === "ws.op");
-    expect(wsOp).toMatchObject({ required: true, example: "getMembers" });
-    expect(op.responses["200"]).toEqual({ description: "Successful response" });
+    expect(param(op, "ws.op")).toMatchObject({
+      required: true,
+      example: "getMembers",
+    });
+    expect(okResponse(op)).toEqual({ description: "Successful response" });
   });
 
   it("uses the standard GET's own doc as the description when present", () => {
@@ -140,7 +159,7 @@ describe("buildMergedGet", () => {
       "@_name": "GET",
       doc: "Standard read doc.",
     } as unknown as WadlNode;
-    const op = build({
+    const op = buildMergedGet({
       resourceTypeId: "x",
       standardGet: inlineStandard,
       namedMethods: [],
@@ -153,7 +172,7 @@ describe("buildMergedGet", () => {
   });
 
   it("handles an empty operation set", () => {
-    const op = build({
+    const op = buildMergedGet({
       resourceTypeId: "x",
       standardGet: undefined,
       namedMethods: [],
@@ -164,7 +183,7 @@ describe("buildMergedGet", () => {
     expect(op.operationId).toBe("x-get");
     expect(op.parameters).toBeUndefined();
     expect(op.description).toBeUndefined();
-    expect(op.responses["200"]).toEqual({ description: "Successful response" });
+    expect(okResponse(op)).toEqual({ description: "Successful response" });
   });
 
   it("tolerates a named op with no fixed ws.op and no doc", () => {
@@ -173,7 +192,7 @@ describe("buildMergedGet", () => {
       "@_name": "GET",
       request: { param: [{ "@_name": "ws.op", "@_style": "query" }] },
     } as unknown as WadlNode;
-    const op = build({
+    const op = buildMergedGet({
       resourceTypeId: "x",
       standardGet: undefined,
       namedMethods: [inlineNamed],
@@ -181,8 +200,7 @@ describe("buildMergedGet", () => {
       resourceTypeDoc: undefined,
       schemas: context.schemas,
     });
-    const wsOp = op.parameters.find((p: OpenApiSchema) => p.name === "ws.op");
-    expect(wsOp.schema.enum).toEqual([""]);
+    expect(rec(param(op, "ws.op").schema).enum).toEqual([""]);
     expect(op.description).toContain("`ws.op=`()");
   });
 });

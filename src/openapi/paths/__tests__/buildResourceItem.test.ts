@@ -22,25 +22,35 @@ const branchPathParam: OpenApiSchema = {
   schema: { type: "string" },
 };
 
-const build = (
-  args: Parameters<typeof buildResourceItem>[0],
-): Record<string, any> => buildResourceItem(args) as Record<string, any>;
+// Operation parameters are a loose array; narrow rather than casting.
+const rec = (value: unknown): Record<string, unknown> => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error(`expected object, got ${String(value)}`);
+  }
+  return value as Record<string, unknown>;
+};
+const list = (value: unknown): Record<string, unknown>[] => {
+  if (!Array.isArray(value)) {
+    throw new Error(`expected array, got ${String(value)}`);
+  }
+  return value.map(rec);
+};
 
 describe("buildResourceItem", () => {
   it("builds a collection item with a merged GET and merged POST", () => {
-    const item = build({
+    const item = buildResourceItem({
       resourceTypeId: "people",
       resourceType: resourceType("people"),
       pathParam: undefined,
       schemas: context.schemas,
     });
     expect(Object.keys(item).sort()).toEqual(["get", "post"]);
-    expect(item.get.operationId).toBe("people-get");
-    expect(item.post.operationId).toBe("people-post");
+    expect(rec(item.get).operationId).toBe("people-get");
+    expect(rec(item.post).operationId).toBe("people-post");
   });
 
   it("builds an entry item with get/put/patch/delete and skips invalid methods", () => {
-    const item = build({
+    const item = buildResourceItem({
       resourceTypeId: "person",
       resourceType: resourceType("person"),
       pathParam: undefined,
@@ -55,24 +65,22 @@ describe("buildResourceItem", () => {
     ]);
     expect(item.foo).toBeUndefined();
     // the named getMembers GET merges into the standard GET.
-    const wsOp = (item.get.parameters as OpenApiSchema[]).find(
-      (p) => p.name === "ws.op",
-    );
-    expect(wsOp?.schema).toMatchObject({ enum: ["getMembers"] });
+    const wsOp = list(rec(item.get).parameters).find((p) => p.name === "ws.op");
+    expect(wsOp === undefined ? undefined : rec(wsOp.schema)).toMatchObject({
+      enum: ["getMembers"],
+    });
   });
 
   it("threads the templated path param into every operation", () => {
-    const item = build({
+    const item = buildResourceItem({
       resourceTypeId: "branch",
       resourceType: resourceType("branch"),
       pathParam: branchPathParam,
       schemas: context.schemas,
     });
     expect(Object.keys(item).sort()).toEqual(["delete", "get", "patch"]);
-    expect((item.get.parameters as OpenApiSchema[])[0]).toBe(branchPathParam);
-    expect((item.patch.parameters as OpenApiSchema[])[0]).toBe(branchPathParam);
-    expect((item.delete.parameters as OpenApiSchema[])[0]).toBe(
-      branchPathParam,
-    );
+    expect(list(rec(item.get).parameters)[0]).toBe(branchPathParam);
+    expect(list(rec(item.patch).parameters)[0]).toBe(branchPathParam);
+    expect(list(rec(item.delete).parameters)[0]).toBe(branchPathParam);
   });
 });
