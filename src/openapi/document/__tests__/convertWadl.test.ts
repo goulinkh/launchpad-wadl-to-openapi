@@ -16,8 +16,12 @@ describe("convertWadl", () => {
     expect(Object.keys(doc.paths).sort()).toEqual([
       "/",
       "/me",
+      "/me?ws.op=getMembers",
       "/people",
+      "/people?ws.op=getByName",
+      "/people?ws.op=newTeam",
       "/{branch}",
+      "/{branch}?ws.op=getByPath",
     ]);
     expect(Object.keys(doc.components.schemas).sort()).toEqual([
       "branch-diff",
@@ -43,8 +47,12 @@ describe("convertWadl", () => {
     expect(Object.keys(doc.paths).sort()).toEqual([
       "/",
       "/humans",
+      "/humans?ws.op=getByName",
+      "/humans?ws.op=newTeam",
       "/people/+me",
+      "/people/+me?ws.op=getMembers",
       "/{branch}",
+      "/{branch}?ws.op=getByPath",
     ]);
   });
 

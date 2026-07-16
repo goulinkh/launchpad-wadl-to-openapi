@@ -88,6 +88,7 @@ export const HYPERMEDIA_NOTE =
   "service root and from links in other resources. Top-level collections use " +
   "their real service-root URLs; other resource types use a templated path " +
   "parameter (e.g. `/{branch}`) whose example is a real instance. Named " +
-  "operations are invoked with a `ws.op` argument on the same resource URL, so " +
-  "they are merged into that URL's GET (query) or POST (form body) and " +
-  "selected via the `ws.op` parameter. Parameter examples are placeholders.";
+  "operations are invoked with a `ws.op` argument on the resource URL, and " +
+  "each is exposed here as its own endpoint keyed by that value (e.g. " +
+  "`/people?ws.op=find`) so it carries its own parameters and response schema. " +
+  "Parameter examples are placeholders.";

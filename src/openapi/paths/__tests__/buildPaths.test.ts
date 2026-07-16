@@ -1,54 +1,51 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import { parseWadl } from "#wadl";
 import buildContext from "../../document/buildContext.ts";
 import { sampleWadl } from "../../../../testing/fixtures.ts";
+import type { ConversionContext, OpenApiSchema } from "../../types.ts";
 import buildPaths from "../buildPaths.ts";
-import type { OpenApiSchema } from "../../types.ts";
 
 const context = buildContext(parseWadl(sampleWadl).unwrap());
 const paths = buildPaths(context);
 
-/** Query/body params carry an `example`, which the base schema type omits. */
-type LooseParam = Record<string, unknown>;
+/** Loose view of an operation for reaching example/schema fields in tests. */
+type LooseOp = Record<string, any>;
 
-function params(pathItem: string, method: "get"): LooseParam[] {
-  const op = (paths[pathItem] as Record<string, any>)[method];
-  return (op.parameters ?? []) as LooseParam[];
+function op(pathKey: string, method: string): LooseOp {
+  return (paths[pathKey] as Record<string, LooseOp>)[method] as LooseOp;
 }
 
 describe("buildPaths", () => {
-  it("maps each resource type to exactly one real URL", () => {
-    expect(Object.keys(paths).sort()).toEqual([
-      "/",
-      "/me",
-      "/people",
-      "/{branch}",
-    ]);
-  });
-
   it("maps the service root to '/'", () => {
-    expect(paths["/"]?.get?.operationId).toBe("service-root-get");
-    expect(paths["/"]?.get?.summary).toBe("The root of the web service.");
-    const rootResponses = paths["/"]?.get?.responses as
-      | Record<string, { content?: Record<string, { schema: OpenApiSchema }> }>
-      | undefined;
-    expect(
-      rootResponses?.["200"]?.content?.["application/json"]?.schema,
-    ).toEqual({
+    const get = op("/", "get");
+    expect(get.operationId).toBe("service-root-get");
+    expect(get.responses["200"].content["application/json"].schema).toEqual({
       $ref: "#/components/schemas/service-root-json",
     });
   });
 
-  it("merges each resource's methods onto its single URL", () => {
-    expect(Object.keys(paths["/"] ?? {}).sort()).toEqual(["get"]);
-    expect(Object.keys(paths["/people"] ?? {}).sort()).toEqual(["get", "post"]);
-    expect(Object.keys(paths["/me"] ?? {}).sort()).toEqual([
+  it("emits one base path per resource plus one endpoint per named op", () => {
+    expect(Object.keys(paths).sort()).toEqual([
+      "/",
+      "/me",
+      "/me?ws.op=getMembers",
+      "/people",
+      "/people?ws.op=getByName",
+      "/people?ws.op=newTeam",
+      "/{branch}",
+      "/{branch}?ws.op=getByPath",
+    ]);
+  });
+
+  it("keeps standard methods on the base path", () => {
+    expect(Object.keys(paths["/people"] as object)).toEqual(["get"]);
+    expect(Object.keys(paths["/me"] as object).sort()).toEqual([
       "delete",
       "get",
       "patch",
       "put",
     ]);
-    expect(Object.keys(paths["/{branch}"] ?? {}).sort()).toEqual([
+    expect(Object.keys(paths["/{branch}"] as object).sort()).toEqual([
       "delete",
       "get",
       "patch",
@@ -56,96 +53,94 @@ describe("buildPaths", () => {
   });
 
   it("excludes special and page-resource types", () => {
-    const keys = Object.keys(paths);
-    expect(keys).not.toContain("/{HostedFile}");
-    expect(keys).not.toContain("/{ScalarValue}");
-    expect(keys.some((k) => k.includes("person-page-resource"))).toBe(false);
+    for (const key of Object.keys(paths)) {
+      expect(key).not.toContain("HostedFile");
+      expect(key).not.toContain("ScalarValue");
+      expect(key).not.toContain("page-resource");
+    }
   });
 
-  it("drops invalid HTTP methods like FOO from the merged item", () => {
-    // person => /me; its FOO method must not surface as an operation.
-    expect(Object.keys(paths["/me"] ?? {})).not.toContain("foo");
+  it("drops invalid HTTP methods like FOO", () => {
+    const methods = Object.keys(paths["/me"] as object);
+    expect(methods).not.toContain("foo");
   });
 
   it("uses the real segment for top-level types and a template otherwise", () => {
-    const branchGet = params("/{branch}", "get");
-    expect(branchGet[0]).toMatchObject({
-      name: "branch",
-      in: "path",
-      required: true,
-      example: "branch",
-    });
-    // people is top-level, so its GET carries no path parameter.
-    expect(
-      params("/people", "get").some((p) => p["in"] === "path"),
-    ).toBe(false);
+    // people (collection) and person (me_link) are top-level; branch is not.
+    expect(paths["/people"]).toBeDefined();
+    expect(paths["/me"]).toBeDefined();
+    expect(paths["/{branch}"]).toBeDefined();
+    const branchGet = op("/{branch}", "get");
+    const pathParam = (branchGet.parameters as OpenApiSchema[]).find(
+      (p) => (p as Record<string, unknown>).in === "path",
+    ) as Record<string, unknown>;
+    expect(pathParam.name).toBe("branch");
+    expect(pathParam.example).toBe("branch");
   });
 
-  it("merges the standard GET and named GETs behind an optional ws.op", () => {
-    const peopleGet = params("/people", "get");
-    const wsOp = peopleGet.find((p) => p["name"] === "ws.op");
-    expect(wsOp).toMatchObject({
-      in: "query",
-      required: false,
-      schema: { enum: ["getByName"] },
-    });
-    expect(wsOp?.["example"]).toBeUndefined();
-    const name = peopleGet.find((p) => p["name"] === "name");
-    expect(name).toMatchObject({
-      in: "query",
-      required: false,
-      example: "ubuntu",
-    });
+  it("gives each named GET its own endpoint, response schema, and no ws.op param", () => {
+    const getByName = op("/people?ws.op=getByName", "get");
+    const names = (getByName.parameters as OpenApiSchema[]).map(
+      (p) => (p as Record<string, unknown>).name,
+    );
+    expect(names).toEqual(["name"]);
+    expect(names).not.toContain("ws.op");
+    expect(getByName.responses["200"].content["application/json"].schema).toEqual(
+      { $ref: "#/components/schemas/person-full" },
+    );
+    // distinct from the list GET's page schema
+    expect(op("/people", "get").responses["200"].content["application/json"].schema).toEqual(
+      { $ref: "#/components/schemas/person-page" },
+    );
   });
 
-  it("gives a standard-less resource a required ws.op with an example", () => {
-    const meGet = params("/me", "get");
-    const wsOp = meGet.find((p) => p["name"] === "ws.op");
-    expect(wsOp).toMatchObject({
-      in: "query",
-      required: false,
-      schema: { enum: ["getMembers"] },
-    });
+  it("attaches the path param to a templated resource's named op", () => {
+    const getByPath = op("/{branch}?ws.op=getByPath", "get");
+    const params = (getByPath.parameters as OpenApiSchema[]).map(
+      (p) => (p as Record<string, unknown>).name,
+    );
+    expect(params).toContain("branch");
+    expect(params).toContain("path");
+    expect(params).not.toContain("ws.op");
   });
 
-  it("merges named POSTs into one form-encoded body keyed by ws.op", () => {
-    const post = (paths["/people"] as Record<string, any>).post;
-    const content =
-      post.requestBody.content["application/x-www-form-urlencoded"];
-    expect(Object.keys(content.schema.properties)).toEqual([
-      "ws.op",
+  it("emits a named POST as a form-encoded endpoint without ws.op in the body", () => {
+    const post = op("/people?ws.op=newTeam", "post");
+    const body =
+      post.requestBody.content["application/x-www-form-urlencoded"].schema;
+    expect(Object.keys(body.properties).sort()).toEqual([
       "display_name",
       "subscription_policy",
     ]);
-    expect(content.schema.properties["ws.op"].enum).toEqual(["newTeam"]);
-    expect(content.schema.properties["ws.op"].example).toBe("newTeam");
-    expect(content.schema.required).toEqual(["ws.op"]);
+    expect(Object.keys(body.properties)).not.toContain("ws.op");
+    expect(body.properties.display_name.example).toBeDefined();
   });
 
-  it("reports a deletion with no body", () => {
-    const del = (paths["/me"] as Record<string, any>).delete;
-    expect(del.responses["200"]).toEqual({ description: "Resource deleted." });
-  });
-
-  it("maps standard request/response bodies to component schemas", () => {
-    const branch = paths["/{branch}"] as Record<string, any>;
-    expect(
-      branch.get.responses["200"].content["application/json"].schema,
-    ).toEqual({ $ref: "#/components/schemas/branch-full" });
-    expect(
-      branch.patch.requestBody.content["application/json"].schema,
-    ).toEqual({ $ref: "#/components/schemas/branch-diff" });
+  it("reports a deletion with no body and maps write bodies to schemas", () => {
+    expect(op("/me", "delete").responses["200"]).toEqual({
+      description: "Resource deleted.",
+    });
+    expect(op("/me", "put").requestBody.content["application/json"].schema).toEqual(
+      { $ref: "#/components/schemas/person-full" },
+    );
+    expect(op("/{branch}", "patch").requestBody.content["application/json"].schema).toEqual(
+      { $ref: "#/components/schemas/branch-diff" },
+    );
   });
 
   it("skips methods without a usable name attribute", () => {
-    const synthetic = buildPaths({
+    const manual: ConversionContext = {
       representations: {},
       resourceTypes: {
-        thing: { method: [{ "@_id": "no-name" }] },
+        widget: {
+          "@_id": "widget",
+          method: [{ "@_id": "no-name" }],
+        },
       },
-      toplevel: {},
+      toplevel: { widget: "widgets" },
       schemas: {},
-    } as never);
-    expect(synthetic["/{thing}"]).toBeUndefined();
+    };
+    const result = buildPaths(manual);
+    expect(result["/widgets"]).toBeUndefined();
   });
 });

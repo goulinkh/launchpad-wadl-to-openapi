@@ -91,12 +91,17 @@ templates. The converter models this as:
   `*-page`, `service-root-json`, …) becomes a `components/schemas` entry. Links
   become `string`/`format: uri` (annotated `x-lp-resource-type`); `<option>`
   sets become enums; `required` params are preserved.
-- **Top-level collections** keep concrete paths (`/branches`); other resource
-  types use a templated path parameter (`/{branch}`) for the runtime URL.
-- **Named operations** (`ws.op`) become distinct sub-paths for uniqueness
-  (`/branches/getByUniqueName`), with `ws.op` kept as a required, fixed-value
-  query parameter. GET named ops use query params; POST named ops use an
-  `application/x-www-form-urlencoded` request body.
+- **Top-level collections & singletons** use their real runtime URLs from the
+  service-root JSON (`/distros`, `/+git`, `/bugs/bugtrackers`, `/people/+me`);
+  other resource types use a templated path parameter (`/{branch}`) whose
+  example is a real instance.
+- **Named operations** (`ws.op`) each become their own endpoint keyed by the
+  selector (`/branches?ws.op=getByUniqueName`), so every operation carries its
+  own parameters and response schema while producing a correct request URL.
+  GET named ops take query params; POST named ops take an
+  `application/x-www-form-urlencoded` body. Parameters carry placeholder
+  examples, and the Scalar site sets a `proxyUrl` so browser "try it" requests
+  reach the API despite its lack of CORS headers.
 
 `servers[0].url` comes from the WADL `resources/@base`, so a spec generated from
 production points at `https://api.launchpad.net/<version>`.
