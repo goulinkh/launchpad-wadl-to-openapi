@@ -10,7 +10,6 @@ describe("buildTags", () => {
   it("collects the sorted unique tags across all fixture paths", () => {
     const paths = buildPaths(buildContext(parseWadl(sampleWadl).unwrap()));
     expect(buildTags(paths)).toEqual([
-      { name: "branch" },
       { name: "people" },
       { name: "person" },
       { name: "service-root" },

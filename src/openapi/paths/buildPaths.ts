@@ -69,6 +69,12 @@ export default function buildPaths(
     }
     const segment = context.toplevel[rtId];
     const isToplevel = segment !== undefined && segment !== "";
+    // Non-top-level entry types are reached only through a runtime link. Emit a
+    // callable endpoint only when a real example URL is known, so every path in
+    // the document resolves; the type's schema is still emitted in components.
+    if (!isToplevel && EXAMPLE_BY_RESOURCE[rtId] === undefined) {
+      continue;
+    }
     const base = isToplevel ? `/${segment}` : `/{${rtId}}`;
     const pathParam: OpenApiSchema | undefined = isToplevel
       ? undefined
@@ -78,7 +84,7 @@ export default function buildPaths(
           required: true,
           description: `URL path of the ${rtId} resource (assigned at runtime; the example is a real instance).`,
           schema: { type: "string" },
-          example: EXAMPLE_BY_RESOURCE[rtId] ?? rtId,
+          example: EXAMPLE_BY_RESOURCE[rtId],
         };
     const resourceTypeDoc = collectDocText(resourceType);
     const baseItem: OpenApiPathItem = {};

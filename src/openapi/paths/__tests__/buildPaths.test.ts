@@ -15,6 +15,12 @@ function op(pathKey: string, method: string): LooseOp {
   return (paths[pathKey] as Record<string, LooseOp>)[method] as LooseOp;
 }
 
+function paramNames(operation: LooseOp): unknown[] {
+  return ((operation.parameters ?? []) as OpenApiSchema[]).map(
+    (p) => (p as Record<string, unknown>).name,
+  );
+}
+
 describe("buildPaths", () => {
   it("maps the service root to '/'", () => {
     const get = op("/", "get");
@@ -24,7 +30,7 @@ describe("buildPaths", () => {
     });
   });
 
-  it("emits one base path per resource plus one endpoint per named op", () => {
+  it("emits base and named-op endpoints only for addressable resources", () => {
     expect(Object.keys(paths).sort()).toEqual([
       "/",
       "/me",
@@ -32,9 +38,14 @@ describe("buildPaths", () => {
       "/people",
       "/people?ws.op=getByName",
       "/people?ws.op=newTeam",
-      "/{branch}",
-      "/{branch}?ws.op=getByPath",
     ]);
+  });
+
+  it("skips a non-addressable entry type (no real example URL)", () => {
+    // `branch` is a templated entry with no curated example, so no callable
+    // path is emitted (its schema is still produced, see buildSchemas tests).
+    expect(paths["/{branch}"]).toBeUndefined();
+    expect(paths["/{branch}?ws.op=getByPath"]).toBeUndefined();
   });
 
   it("keeps standard methods on the base path", () => {
@@ -44,11 +55,6 @@ describe("buildPaths", () => {
       "get",
       "patch",
       "put",
-    ]);
-    expect(Object.keys(paths["/{branch}"] as object).sort()).toEqual([
-      "delete",
-      "get",
-      "patch",
     ]);
   });
 
@@ -61,47 +67,19 @@ describe("buildPaths", () => {
   });
 
   it("drops invalid HTTP methods like FOO", () => {
-    const methods = Object.keys(paths["/me"] as object);
-    expect(methods).not.toContain("foo");
-  });
-
-  it("uses the real segment for top-level types and a template otherwise", () => {
-    // people (collection) and person (me_link) are top-level; branch is not.
-    expect(paths["/people"]).toBeDefined();
-    expect(paths["/me"]).toBeDefined();
-    expect(paths["/{branch}"]).toBeDefined();
-    const branchGet = op("/{branch}", "get");
-    const pathParam = (branchGet.parameters as OpenApiSchema[]).find(
-      (p) => (p as Record<string, unknown>).in === "path",
-    ) as Record<string, unknown>;
-    expect(pathParam.name).toBe("branch");
-    expect(pathParam.example).toBe("branch");
+    expect(Object.keys(paths["/me"] as object)).not.toContain("foo");
   });
 
   it("gives each named GET its own endpoint, response schema, and no ws.op param", () => {
     const getByName = op("/people?ws.op=getByName", "get");
-    const names = (getByName.parameters as OpenApiSchema[]).map(
-      (p) => (p as Record<string, unknown>).name,
-    );
-    expect(names).toEqual(["name"]);
-    expect(names).not.toContain("ws.op");
+    expect(paramNames(getByName)).toEqual(["name"]);
+    expect(paramNames(getByName)).not.toContain("ws.op");
     expect(getByName.responses["200"].content["application/json"].schema).toEqual(
       { $ref: "#/components/schemas/person-full" },
     );
-    // distinct from the list GET's page schema
     expect(op("/people", "get").responses["200"].content["application/json"].schema).toEqual(
       { $ref: "#/components/schemas/person-page" },
     );
-  });
-
-  it("attaches the path param to a templated resource's named op", () => {
-    const getByPath = op("/{branch}?ws.op=getByPath", "get");
-    const params = (getByPath.parameters as OpenApiSchema[]).map(
-      (p) => (p as Record<string, unknown>).name,
-    );
-    expect(params).toContain("branch");
-    expect(params).toContain("path");
-    expect(params).not.toContain("ws.op");
   });
 
   it("emits a named POST as a form-encoded endpoint without ws.op in the body", () => {
@@ -123,24 +101,62 @@ describe("buildPaths", () => {
     expect(op("/me", "put").requestBody.content["application/json"].schema).toEqual(
       { $ref: "#/components/schemas/person-full" },
     );
-    expect(op("/{branch}", "patch").requestBody.content["application/json"].schema).toEqual(
-      { $ref: "#/components/schemas/branch-diff" },
+    expect(op("/me", "patch").requestBody.content["application/json"].schema).toEqual(
+      { $ref: "#/components/schemas/person-diff" },
     );
   });
 
-  it("skips methods without a usable name attribute", () => {
+  describe("templated entries via a manual context", () => {
     const manual: ConversionContext = {
       representations: {},
       resourceTypes: {
+        // `distribution` has a curated example -> addressable, emitted.
+        distribution: {
+          "@_id": "distribution",
+          method: [
+            { "@_id": "distribution-get", "@_name": "GET" },
+            {
+              "@_id": "distribution-getThing",
+              "@_name": "GET",
+              request: { param: [{ "@_name": "ws.op", "@_fixed": "getThing" }] },
+            },
+            { "@_id": "distribution-no-name" },
+          ],
+        },
+        // `widget` has no curated example -> non-addressable, skipped.
         widget: {
           "@_id": "widget",
-          method: [{ "@_id": "no-name" }],
+          method: [{ "@_id": "widget-get", "@_name": "GET" }],
         },
       },
-      toplevel: { widget: "widgets" },
+      toplevel: {},
       schemas: {},
     };
-    const result = buildPaths(manual);
-    expect(result["/widgets"]).toBeUndefined();
+    const manualPaths = buildPaths(manual);
+
+    it("emits an addressable templated entry with a real path-param example", () => {
+      const base = manualPaths["/{distribution}"] as Record<string, LooseOp>;
+      const getOp = base.get as LooseOp;
+      const pathParam = (getOp.parameters as OpenApiSchema[])[0] as Record<
+        string,
+        unknown
+      >;
+      expect(pathParam.name).toBe("distribution");
+      expect(pathParam.in).toBe("path");
+      expect(pathParam.example).toBe("ubuntu");
+      expect(Object.keys(base)).toEqual(["get"]);
+    });
+
+    it("attaches the path param to a templated resource's named op", () => {
+      const named = manualPaths["/{distribution}?ws.op=getThing"] as Record<
+        string,
+        LooseOp
+      >;
+      expect(paramNames(named.get as LooseOp)).toContain("distribution");
+    });
+
+    it("skips a non-addressable entry type entirely", () => {
+      expect(manualPaths["/{widget}"]).toBeUndefined();
+    });
   });
 });
