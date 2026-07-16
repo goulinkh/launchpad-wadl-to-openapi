@@ -14,8 +14,8 @@ interface NamedOperationArgs {
   method: WadlNode;
   wsOp: string;
   resourceTypeId: string;
-  /** Path parameter for templated (non-top-level) resources. */
-  pathParam: OpenApiSchema | undefined;
+  /** Path parameters for a templated (non-top-level) resource. */
+  pathParams: OpenApiSchema[];
   schemas: Record<string, OpenApiSchema>;
 }
 
@@ -33,7 +33,7 @@ interface NamedOperationArgs {
 export default function buildNamedOperation(
   args: NamedOperationArgs,
 ): OpenApiOperation {
-  const { method, wsOp, resourceTypeId, pathParam, schemas } = args;
+  const { method, wsOp, resourceTypeId, pathParams, schemas } = args;
   const operation: OpenApiOperation = { tags: [resourceTypeId] };
   operation.summary = humanizeIdentifier(wsOp);
   const doc = collectDocText(method);
@@ -43,10 +43,7 @@ export default function buildNamedOperation(
   operation.operationId = readAttr(method, "id") ?? `${resourceTypeId}-${wsOp}`;
 
   const { params, formEncoded } = collectOpParams(method);
-  const parameters: OpenApiSchema[] = [];
-  if (pathParam !== undefined) {
-    parameters.push(pathParam);
-  }
+  const parameters: OpenApiSchema[] = [...pathParams];
 
   if (formEncoded) {
     const properties: Record<string, OpenApiSchema> = {};

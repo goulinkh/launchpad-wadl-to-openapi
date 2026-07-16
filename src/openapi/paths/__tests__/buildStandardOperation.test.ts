@@ -56,7 +56,7 @@ describe("buildStandardOperation", () => {
       httpMethod: "get",
       resourceTypeId: "branch",
       resourceTypeDoc: "A branch.",
-      pathParam: branchPathParam,
+      pathParams: [branchPathParam],
       schemas: context.schemas,
     });
     expect(op.tags).toEqual(["branch"]);
@@ -76,7 +76,7 @@ describe("buildStandardOperation", () => {
       httpMethod: "get",
       resourceTypeId: "people",
       resourceTypeDoc: undefined,
-      pathParam: undefined,
+      pathParams: [],
       schemas: context.schemas,
     });
     expect(op.summary).toBe("List people");
@@ -88,7 +88,7 @@ describe("buildStandardOperation", () => {
       httpMethod: "put",
       resourceTypeId: "person",
       resourceTypeDoc: undefined,
-      pathParam: undefined,
+      pathParams: [],
       schemas: context.schemas,
     });
     expect(op.requestBody).toEqual({
@@ -108,7 +108,7 @@ describe("buildStandardOperation", () => {
       httpMethod: "patch",
       resourceTypeId: "branch",
       resourceTypeDoc: undefined,
-      pathParam: branchPathParam,
+      pathParams: [branchPathParam],
       schemas: context.schemas,
     });
     expect(
@@ -122,7 +122,7 @@ describe("buildStandardOperation", () => {
       httpMethod: "delete",
       resourceTypeId: "branch",
       resourceTypeDoc: undefined,
-      pathParam: branchPathParam,
+      pathParams: [branchPathParam],
       schemas: context.schemas,
     });
     expect(op.responses["200"]).toEqual({ description: "Resource deleted." });
@@ -136,7 +136,7 @@ describe("buildStandardOperation", () => {
         httpMethod: "get",
         resourceTypeId: "person",
         resourceTypeDoc: undefined,
-        pathParam: undefined,
+        pathParams: [],
         schemas: context.schemas,
       });
       expect(op.summary).toBe("Get person");
@@ -150,7 +150,7 @@ describe("buildStandardOperation", () => {
         httpMethod: "get",
         resourceTypeId: "person",
         resourceTypeDoc: "y".repeat(200),
-        pathParam: undefined,
+        pathParams: [],
         schemas: context.schemas,
       });
       expect(op.summary).toBe("Get person");
@@ -166,7 +166,7 @@ describe("buildStandardOperation", () => {
         httpMethod: "put",
         resourceTypeId: "r",
         resourceTypeDoc: undefined,
-        pathParam: undefined,
+        pathParams: [],
         schemas: context.schemas,
       });
       expect(op.operationId).toBeUndefined();

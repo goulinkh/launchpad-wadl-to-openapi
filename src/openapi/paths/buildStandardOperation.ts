@@ -15,7 +15,7 @@ interface StandardOperationArgs {
   httpMethod: string;
   resourceTypeId: string;
   resourceTypeDoc: string | undefined;
-  pathParam: OpenApiSchema | undefined;
+  pathParams: OpenApiSchema[];
   schemas: Record<string, OpenApiSchema>;
 }
 
@@ -23,8 +23,8 @@ interface StandardOperationArgs {
  * Build an OpenAPI operation for a standard WADL HTTP method (no `ws.op`).
  *
  * GET/PUT/PATCH map their JSON request and response bodies to component
- * schemas; DELETE reports a deletion with no body. `pathParam`, when given, is
- * attached for templated (non-top-level) resources. The summary is a short
+ * schemas; DELETE reports a deletion with no body. `pathParams`, when present,
+ * are attached for templated (non-top-level) resources. The summary is a short
  * verb + resource title; `resourceTypeDoc` becomes the description.
  */
 export default function buildStandardOperation(
@@ -35,7 +35,7 @@ export default function buildStandardOperation(
     httpMethod,
     resourceTypeId,
     resourceTypeDoc,
-    pathParam,
+    pathParams,
     schemas,
   } = args;
   const operation: OpenApiOperation = { tags: [resourceTypeId] };
@@ -62,8 +62,8 @@ export default function buildStandardOperation(
   if (operationId !== undefined) {
     operation.operationId = operationId;
   }
-  if (pathParam !== undefined) {
-    operation.parameters = [pathParam];
+  if (pathParams.length > 0) {
+    operation.parameters = [...pathParams];
   }
 
   const request = firstChild(method.request as WadlNode | WadlNode[]);

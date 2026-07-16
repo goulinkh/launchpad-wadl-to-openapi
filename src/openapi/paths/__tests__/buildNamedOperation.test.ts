@@ -28,7 +28,7 @@ describe("buildNamedOperation", () => {
       method: method("people", "people-getByName"),
       wsOp: "getByName",
       resourceTypeId: "people",
-      pathParam: undefined,
+      pathParams: [],
       schemas,
     }) as Record<string, any>;
     expect(op.operationId).toBe("people-getByName");
@@ -53,7 +53,7 @@ describe("buildNamedOperation", () => {
       method: method("branch", "branch-getByPath"),
       wsOp: "getByPath",
       resourceTypeId: "branch",
-      pathParam,
+      pathParams: [pathParam],
       schemas,
     }) as Record<string, any>;
     expect(op.parameters[0].in).toBe("path");
@@ -65,7 +65,7 @@ describe("buildNamedOperation", () => {
       method: method("people", "people-newTeam"),
       wsOp: "newTeam",
       resourceTypeId: "people",
-      pathParam: undefined,
+      pathParams: [],
       schemas,
     }) as Record<string, any>;
     const body = op.requestBody.content["application/x-www-form-urlencoded"].schema;
@@ -85,7 +85,7 @@ describe("buildNamedOperation", () => {
       method: bare,
       wsOp: "doThing",
       resourceTypeId: "gadget",
-      pathParam: undefined,
+      pathParams: [],
       schemas,
     }) as Record<string, any>;
     expect(op.summary).toBe("Do thing");
