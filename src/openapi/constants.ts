@@ -34,26 +34,45 @@ export const EXAMPLE_BY_PARAM: Record<string, string> = {
   url: "https://git.launchpad.net/launchpad",
   distribution: "ubuntu",
   distro_series: "noble",
+  distroseries: "noble",
+  distro_arch_series: "amd64",
   source_name: "bash",
+  sourcepackagename: "bash",
   base_url: "https://bugzilla.example.com/",
+  owner: "~launchpad",
+  person: "~launchpad",
+  project: "launchpad",
+  target: "launchpad",
+  id: "1",
+  question_id: "1",
+  bug_id: "1",
+  name_or_version: "noble",
 };
 
 /**
  * Example URL segments for entry path parameters, keyed by resource-type id.
  *
- * Entry URLs are assigned at runtime, so these are known-good real values that
- * make templated entry endpoints (e.g. `/{distribution}`) runnable.
+ * Entry URLs are assigned at runtime, so these are known-good real values
+ * (verified against api.launchpad.net) that make the addressable templated
+ * entry endpoints (e.g. `/{distribution}`) runnable. Resource types that are
+ * only reachable through a link (most entry types) have no stable standalone
+ * URL and fall back to the type id.
  */
 export const EXAMPLE_BY_RESOURCE: Record<string, string> = {
-  person: "~launchpad",
-  team: "~launchpad",
   distribution: "ubuntu",
   project: "launchpad",
   project_group: "launchpad-project",
+  project_series: "launchpad/trunk",
+  team: "~launchpad",
   distro_series: "ubuntu/noble",
+  distro_arch_series: "ubuntu/noble/amd64",
   archive: "ubuntu/+archive/primary",
+  distribution_source_package: "ubuntu/+source/bash",
+  source_package: "ubuntu/noble/+source/bash",
+  packageset: "package-sets/ubuntu/noble/core",
+  processor: "+processors/amd64",
   bug: "bugs/1",
-  cve: "bugs/cve/2022-3000",
+  cve: "bugs/cve/2014-0160",
 };
 
 /** Resource types described specially by lazr.restful, excluded from paths. */

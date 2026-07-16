@@ -53,11 +53,11 @@ export default function buildNamedOperation(
     const required: string[] = [];
     for (const param of params) {
       const schema = { ...param.schema };
-      schema.example = buildParamExample(param.name, param.schema);
-      properties[param.name] = schema;
       if (param.required) {
+        schema.example = buildParamExample(param.name, param.schema);
         required.push(param.name);
       }
+      properties[param.name] = schema;
     }
     if (Object.keys(properties).length > 0) {
       const bodySchema: OpenApiSchema = { type: "object", properties };
@@ -83,7 +83,9 @@ export default function buildNamedOperation(
         queryParam.description = description;
       }
       queryParam.schema = schema;
-      queryParam.example = buildParamExample(param.name, param.schema);
+      if (param.required) {
+        queryParam.example = buildParamExample(param.name, param.schema);
+      }
       parameters.push(queryParam);
     }
   }
