@@ -1,0 +1,26 @@
+{
+  "name": "launchpad-wadl-to-openapi",
+  "version": "1.0.0",
+  "description": "Fetch a Launchpad WADL description and convert it to an OpenAPI 3.0 specification.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "bin": {
+    "launchpad-wadl-to-openapi": "src/wadl-to-openapi.ts"
+  },
+  "scripts": {
+    "start": "node src/wadl-to-openapi.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^4.5.0",
+    "yaml": "^2.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
