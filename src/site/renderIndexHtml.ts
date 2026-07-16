@@ -1,4 +1,4 @@
-import { SCALAR_CDN_URL } from "./constants.ts";
+import { SCALAR_CDN_URL, SCALAR_PROXY_URL } from "./constants.ts";
 import type { SiteSource } from "./types.ts";
 
 /**
@@ -6,8 +6,10 @@ import type { SiteSource } from "./types.ts";
  *
  * Produces a self-contained HTML document that loads the Scalar API reference
  * from its CDN and mounts it with the given sources — each a version the reader
- * can switch between. The `sources` config is JSON-encoded with `</` escaped so
- * it cannot terminate the inline `<script>`; the title is HTML-escaped.
+ * can switch between. A `proxyUrl` is set so "try it" requests reach
+ * api.launchpad.net despite it sending no CORS headers. The config is
+ * JSON-encoded with `</` escaped so it cannot terminate the inline `<script>`;
+ * the title is HTML-escaped.
  */
 export default function renderIndexHtml(
   sources: SiteSource[],
@@ -17,7 +19,11 @@ export default function renderIndexHtml(
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
-  const config = JSON.stringify({ sources }, null, 2).replace(/<\//g, "<\\/");
+  const config = JSON.stringify(
+    { proxyUrl: SCALAR_PROXY_URL, sources },
+    null,
+    2,
+  ).replace(/<\//g, "<\\/");
   return `<!doctype html>
 <html lang="en">
   <head>

@@ -20,10 +20,16 @@ describe("loadSpec", () => {
   });
 
   it("fetches and converts a spec over the network", async () => {
+    // loadSpec now fetches twice: the WADL (Accept wadl+xml) and the
+    // service-root JSON (Accept application/json). One response object that
+    // answers both text() and json() satisfies either call.
     const fetchMock = vi.fn(async () => ({
       ok: true,
       status: 200,
       text: async () => sampleWadl,
+      json: async () => ({
+        people_collection_link: "https://api.launchpad.test/1.0/people",
+      }),
     }));
     vi.stubGlobal("fetch", fetchMock);
     const options = optionsSchema.parse({ version: "1.0" });
@@ -32,7 +38,7 @@ describe("loadSpec", () => {
     const document = result.unwrap();
     expect(document.openapi).toBe("3.0.3");
     expect(document.info.version).toBe("1.0");
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("reads and converts from a local --input file without fetching", async () => {

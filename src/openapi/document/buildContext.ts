@@ -14,11 +14,15 @@ import toArray from "../xml/toArray.ts";
  * Index a parsed WADL application into a ConversionContext.
  *
  * Collects representations and resource types by id, derives the top-level
- * collection path segments from the service-root links, and builds the
- * component schemas once so the path builders can reuse them.
+ * collection path segments, and builds the component schemas once so the path
+ * builders can reuse them. When `serviceRootLinks` (the runtime service-root
+ * JSON link map) and `baseUrl` are supplied, the concrete URL of each
+ * collection is used; otherwise the segment falls back to the link name.
  */
 export default function buildContext(
   application: WadlApplication,
+  serviceRootLinks?: Record<string, string>,
+  baseUrl?: string,
 ): ConversionContext {
   const representations: Record<string, WadlNode> = {};
   for (const rep of toArray<WadlNode>(application.representation as WadlNode[])) {
@@ -37,7 +41,11 @@ export default function buildContext(
   return {
     representations,
     resourceTypes,
-    toplevel: buildToplevel(representations[SERVICE_ROOT_REPRESENTATION]),
+    toplevel: buildToplevel(
+      representations[SERVICE_ROOT_REPRESENTATION],
+      serviceRootLinks,
+      baseUrl,
+    ),
     schemas: buildSchemas(representations),
   };
 }
@@ -45,12 +53,16 @@ export default function buildContext(
 /**
  * Map resource-type id to concrete path segment from service-root links.
  *
- * Each service-root param links to a collection/entry resource type; the
- * segment is the param name with a `_collection_link` or `_link` suffix
- * removed.
+ * Prefers the real URL from the runtime service-root JSON (`links[name]`)
+ * relative to `baseUrl`, since Launchpad serves collections at irregular paths
+ * (e.g. `distributions` at `/distros`, `countries` at `/+countries`). Falls
+ * back to the link name with a `_collection_link`/`_link` suffix removed when
+ * no usable URL is available.
  */
 function buildToplevel(
   serviceRoot: WadlNode | undefined,
+  links: Record<string, string> | undefined,
+  baseUrl: string | undefined,
 ): Record<string, string> {
   const toplevel: Record<string, string> = {};
   if (serviceRoot === undefined) {
@@ -65,11 +77,22 @@ function buildToplevel(
     if (target === undefined) {
       continue;
     }
-    let segment = readAttr(param, "name") ?? "";
+    const name = readAttr(param, "name") ?? "";
+    let segment = name;
     for (const suffix of COLLECTION_LINK_SUFFIXES) {
-      if (segment.endsWith(suffix)) {
-        segment = segment.slice(0, -suffix.length);
+      if (name.endsWith(suffix)) {
+        segment = name.slice(0, -suffix.length);
         break;
+      }
+    }
+    const real = links?.[name];
+    if (real !== undefined && baseUrl !== undefined && real.startsWith(baseUrl)) {
+      const relative = real
+        .slice(baseUrl.length)
+        .replace(/^\//, "")
+        .replace(/\/$/, "");
+      if (relative !== "" && !relative.startsWith("#")) {
+        segment = relative;
       }
     }
     toplevel[target] = segment;

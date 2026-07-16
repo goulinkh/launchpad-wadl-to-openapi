@@ -4,7 +4,8 @@ import type { WadlApplication } from "#wadl";
 import { emptyWadl, sampleWadl } from "../../../../testing/fixtures.ts";
 import buildContext from "../buildContext.ts";
 
-const context = buildContext(parseWadl(sampleWadl).unwrap());
+const app = parseWadl(sampleWadl).unwrap();
+const context = buildContext(app);
 
 describe("buildContext", () => {
   it("indexes representations by id", () => {
@@ -31,8 +32,25 @@ describe("buildContext", () => {
     ]);
   });
 
-  it("derives top-level path segments from the service root links", () => {
+  it("derives name-based segments when no service-root links are given", () => {
     expect(context.toplevel).toEqual({ people: "people", person: "me" });
+  });
+
+  it("uses the real service-root URLs when links are supplied", () => {
+    const real = buildContext(
+      app,
+      {
+        people_collection_link: "https://api.launchpad.test/1.0/humans",
+        me_link: "https://api.launchpad.test/1.0/people/+me",
+      },
+      "https://api.launchpad.test/1.0",
+    );
+    // people_collection_link -> /humans; me_link -> /people/+me, both with the
+    // base stripped to a relative segment.
+    expect(real.toplevel).toEqual({
+      people: "humans",
+      person: "people/+me",
+    });
   });
 
   it("builds the JSON component schemas", () => {
@@ -48,41 +66,49 @@ describe("buildContext", () => {
 
   describe("edge cases", () => {
     it("yields empty maps when there is no service root or content", () => {
-      const context = buildContext(parseWadl(emptyWadl).unwrap());
-      expect(context.representations).toEqual({});
-      expect(context.resourceTypes).toEqual({});
-      expect(context.toplevel).toEqual({});
-      expect(context.schemas).toEqual({});
+      const empty = buildContext(parseWadl(emptyWadl).unwrap());
+      expect(empty.representations).toEqual({});
+      expect(empty.resourceTypes).toEqual({});
+      expect(empty.toplevel).toEqual({});
+      expect(empty.schemas).toEqual({});
     });
 
     it("skips nodes without ids and links that yield no segment", () => {
-      const app = {
+      const synthetic = {
         representation: [
-          { "@_id": "service-root-json" },
+          { "@_id": "keep-me" },
           {},
           {
             "@_id": "service-root-json",
             param: [
-              { "@_name": "no_link" },
-              { "@_name": "str_link", link: "not-an-object" },
+              { "@_name": "no_link_collection_link" },
+              { "@_name": "str_link_link", link: "not-an-object" },
               {
                 "@_name": "bad_link",
                 link: { "@_resource_type": "no-fragment" },
               },
               {
-                "@_name": "thing_name",
-                link: { "@_resource_type": "https://x/#thing" },
+                "@_name": "widgets_collection_link",
+                link: { "@_resource_type": "https://x/#widget" },
               },
-              { link: { "@_resource_type": "https://x/#anon" } },
+              {
+                "@_name": "gadget_link",
+                link: { "@_resource_type": "https://x/#gadget" },
+              },
             ],
           },
         ],
         resource_type: [{ "@_id": "thing" }, {}],
       } as unknown as WadlApplication;
-      const context = buildContext(app);
-      expect(context.toplevel).toEqual({ thing: "thing_name", anon: "" });
-      expect(Object.keys(context.resourceTypes)).toEqual(["thing"]);
-      expect(context.schemas).toEqual({});
+      const ctx = buildContext(synthetic);
+      // Only links with a resolvable target survive; the suffix is stripped.
+      expect(ctx.toplevel).toEqual({ widget: "widgets", gadget: "gadget" });
+      expect(Object.keys(ctx.resourceTypes)).toEqual(["thing"]);
+      expect(Object.keys(ctx.representations).sort()).toEqual([
+        "keep-me",
+        "service-root-json",
+      ]);
+      expect(ctx.schemas).toEqual({});
     });
   });
 });

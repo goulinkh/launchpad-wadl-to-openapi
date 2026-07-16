@@ -39,3 +39,17 @@ export interface ConversionContext {
   /** Built `components/schemas`, keyed by representation id. */
   schemas: Record<string, OpenApiSchema>;
 }
+
+/** One parameter of a named operation, extracted from its WADL request. */
+export interface OpParam {
+  name: string;
+  schema: OpenApiSchema;
+  required: boolean;
+}
+
+/** The parameters of a named operation and how they are transmitted. */
+export interface OpParams {
+  params: OpParam[];
+  /** True when the request body is `application/x-www-form-urlencoded`. */
+  formEncoded: boolean;
+}

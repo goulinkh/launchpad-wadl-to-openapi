@@ -16,12 +16,8 @@ describe("convertWadl", () => {
     expect(Object.keys(doc.paths).sort()).toEqual([
       "/",
       "/me",
-      "/me/getMembers",
       "/people",
-      "/people/getByName",
-      "/people/newTeam",
       "/{branch}",
-      "/{branch}/getByPath",
     ]);
     expect(Object.keys(doc.components.schemas).sort()).toEqual([
       "branch-diff",
@@ -36,6 +32,19 @@ describe("convertWadl", () => {
       { name: "people" },
       { name: "person" },
       { name: "service-root" },
+    ]);
+  });
+
+  it("resolves top-level collections to their real service-root URLs", () => {
+    const doc = convertWadl(app, "1.0", {
+      people_collection_link: "https://api.launchpad.test/1.0/humans",
+      me_link: "https://api.launchpad.test/1.0/people/+me",
+    }).unwrap();
+    expect(Object.keys(doc.paths).sort()).toEqual([
+      "/",
+      "/humans",
+      "/people/+me",
+      "/{branch}",
     ]);
   });
 

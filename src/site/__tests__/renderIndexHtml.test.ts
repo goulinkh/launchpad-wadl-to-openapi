@@ -22,6 +22,12 @@ describe("renderIndexHtml", () => {
     expect(html).toContain("b.yaml");
   });
 
+  it("injects the Scalar proxy url into the config", () => {
+    const html = renderIndexHtml(sources, "Docs");
+    expect(html).toContain("proxyUrl");
+    expect(html).toContain("https://proxy.scalar.com");
+  });
+
   it("HTML-escapes the title", () => {
     const html = renderIndexHtml(sources, "Tom & <b>Jerry</b>");
     expect(html).toContain(

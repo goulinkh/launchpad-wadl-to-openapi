@@ -16,14 +16,19 @@ import buildTags from "./buildTags.ts";
  * Indexes the WADL tree, builds component schemas and paths, and assembles the
  * document. `servers[0].url` comes from the WADL `resources/@base`; `version`
  * overrides `info.version`, otherwise the last path segment of the base is
- * used. Returns a `ConversionError` when the tree contains no resource types
- * (i.e. it is not a Launchpad web service description).
+ * used. `serviceRootLinks` (the runtime service-root JSON link map) lets
+ * top-level collections resolve to their real, often irregular, URLs. Returns
+ * a `ConversionError` when the tree contains no resource types (i.e. it is not
+ * a Launchpad web service description).
  */
 export default function convertWadl(
   application: WadlApplication,
   version?: string,
+  serviceRootLinks?: Record<string, string>,
 ): Result<OpenApiDocument, ConversionError> {
-  const context = buildContext(application);
+  const resources = firstChild(application.resources as WadlNode | WadlNode[]);
+  const base = (readAttr(resources, "base") ?? "").replace(/\/$/, "");
+  const context = buildContext(application, serviceRootLinks, base);
   if (Object.keys(context.resourceTypes).length === 0) {
     return Result.err(
       new ConversionError({
@@ -32,8 +37,6 @@ export default function convertWadl(
       }),
     );
   }
-  const resources = firstChild(application.resources as WadlNode | WadlNode[]);
-  const base = (readAttr(resources, "base") ?? "").replace(/\/$/, "");
   const resolvedVersion =
     /* v8 ignore next -- split() always yields a non-empty array, so at(-1) is defined */
     version ?? (base.split("/").at(-1) ?? "");
