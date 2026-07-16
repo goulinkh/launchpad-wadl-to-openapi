@@ -50,7 +50,7 @@ const build = (
 ): OperationView => buildStandardOperation(args) as unknown as OperationView;
 
 describe("buildStandardOperation", () => {
-  it("builds a GET with a resolved response ref and doc summary", () => {
+  it("builds a GET with a short title, doc description, and response ref", () => {
     const op = build({
       method: method("branch", "branch-get"),
       httpMethod: "get",
@@ -60,13 +60,26 @@ describe("buildStandardOperation", () => {
       schemas: context.schemas,
     });
     expect(op.tags).toEqual(["branch"]);
-    expect(op.summary).toBe("A branch.");
+    expect(op.summary).toBe("Get branch");
+    expect(op.description).toBe("A branch.");
     expect(op.operationId).toBe("branch-get");
     expect(op.parameters?.[0]).toBe(branchPathParam);
     expect(op.requestBody).toBeUndefined();
     expect(op.responses["200"]?.content?.["application/json"]?.schema).toEqual({
       $ref: "#/components/schemas/branch-full",
     });
+  });
+
+  it("titles a collection GET (page response) as a List", () => {
+    const op = build({
+      method: method("people", "people-get"),
+      httpMethod: "get",
+      resourceTypeId: "people",
+      resourceTypeDoc: undefined,
+      pathParam: undefined,
+      schemas: context.schemas,
+    });
+    expect(op.summary).toBe("List people");
   });
 
   it("builds a PUT with an application/json request body and body-less response", () => {
@@ -117,7 +130,7 @@ describe("buildStandardOperation", () => {
   });
 
   describe("edge cases", () => {
-    it("omits summary when there is no resource-type doc", () => {
+    it("always sets a title and omits description when there is no doc", () => {
       const op = build({
         method: method("person", "person-get"),
         httpMethod: "get",
@@ -126,11 +139,12 @@ describe("buildStandardOperation", () => {
         pathParam: undefined,
         schemas: context.schemas,
       });
-      expect(op.summary).toBeUndefined();
+      expect(op.summary).toBe("Get person");
+      expect(op.description).toBeUndefined();
       expect(op.parameters).toBeUndefined();
     });
 
-    it("slices the resource-type doc summary to 120 chars", () => {
+    it("keeps a short title and puts the full doc in the description", () => {
       const op = build({
         method: method("person", "person-get"),
         httpMethod: "get",
@@ -139,7 +153,8 @@ describe("buildStandardOperation", () => {
         pathParam: undefined,
         schemas: context.schemas,
       });
-      expect(op.summary?.length).toBe(120);
+      expect(op.summary).toBe("Get person");
+      expect(op.description?.length).toBe(200);
     });
 
     it("omits operationId and request body when absent or unresolvable", () => {

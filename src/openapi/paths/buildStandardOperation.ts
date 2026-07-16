@@ -7,6 +7,7 @@ import firstChild from "../xml/firstChild.ts";
 import readAttr from "../xml/readAttr.ts";
 import buildOkResponse from "./buildOkResponse.ts";
 import findResponseRef from "./findResponseRef.ts";
+import humanizeIdentifier from "./humanizeIdentifier.ts";
 
 /** Inputs for building a standard-method OpenAPI operation. */
 interface StandardOperationArgs {
@@ -23,8 +24,8 @@ interface StandardOperationArgs {
  *
  * GET/PUT/PATCH map their JSON request and response bodies to component
  * schemas; DELETE reports a deletion with no body. `pathParam`, when given, is
- * attached for templated (non-top-level) resources. `resourceTypeDoc` supplies
- * the summary since standard methods carry no per-method documentation.
+ * attached for templated (non-top-level) resources. The summary is a short
+ * verb + resource title; `resourceTypeDoc` becomes the description.
  */
 export default function buildStandardOperation(
   args: StandardOperationArgs,
@@ -38,8 +39,24 @@ export default function buildStandardOperation(
     schemas,
   } = args;
   const operation: OpenApiOperation = { tags: [resourceTypeId] };
+  const responseRef =
+    httpMethod === "delete" ? undefined : findResponseRef(method, schemas);
+  const resource = humanizeIdentifier(resourceTypeId).toLowerCase();
+  const rawRef = responseRef?.["$ref"];
+  const refId = typeof rawRef === "string" ? rawRef : "";
+  const verb =
+    httpMethod === "get"
+      ? refId.endsWith("-page")
+        ? "List"
+        : "Get"
+      : httpMethod === "put"
+        ? "Replace"
+        : httpMethod === "patch"
+          ? "Update"
+          : "Delete";
+  operation.summary = `${verb} ${resource}`.trim();
   if (resourceTypeDoc !== undefined) {
-    operation.summary = resourceTypeDoc.slice(0, 120);
+    operation.description = resourceTypeDoc;
   }
   const operationId = readAttr(method, "id");
   if (operationId !== undefined) {
@@ -71,9 +88,7 @@ export default function buildStandardOperation(
   if (httpMethod === "delete") {
     operation.responses = { "200": { description: "Resource deleted." } };
   } else {
-    operation.responses = {
-      "200": buildOkResponse(findResponseRef(method, schemas)),
-    };
+    operation.responses = { "200": buildOkResponse(responseRef) };
   }
   return operation;
 }

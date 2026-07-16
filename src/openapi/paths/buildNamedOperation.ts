@@ -7,6 +7,7 @@ import readAttr from "../xml/readAttr.ts";
 import buildOkResponse from "./buildOkResponse.ts";
 import collectOpParams from "./collectOpParams.ts";
 import findResponseRef from "./findResponseRef.ts";
+import humanizeIdentifier from "./humanizeIdentifier.ts";
 
 /** Inputs for building one named operation's OpenAPI operation. */
 interface NamedOperationArgs {
@@ -34,8 +35,8 @@ export default function buildNamedOperation(
 ): OpenApiOperation {
   const { method, wsOp, resourceTypeId, pathParam, schemas } = args;
   const operation: OpenApiOperation = { tags: [resourceTypeId] };
+  operation.summary = humanizeIdentifier(wsOp);
   const doc = collectDocText(method);
-  operation.summary = (doc ?? `${wsOp} operation`).slice(0, 120);
   if (doc !== undefined) {
     operation.description = doc;
   }

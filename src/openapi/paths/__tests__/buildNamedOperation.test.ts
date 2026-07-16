@@ -32,7 +32,7 @@ describe("buildNamedOperation", () => {
       schemas,
     }) as Record<string, any>;
     expect(op.operationId).toBe("people-getByName");
-    expect(op.summary.length).toBeGreaterThan(0);
+    expect(op.summary).toBe("Get by name");
     expect(paramNames(op)).toEqual(["name"]);
     expect(paramNames(op)).not.toContain("ws.op");
     expect(op.parameters[0].example).toBeDefined();
@@ -79,7 +79,7 @@ describe("buildNamedOperation", () => {
     expect(op.requestBody.required).toBe(true);
   });
 
-  it("falls back to a synthesized summary and operationId when the method lacks them", () => {
+  it("derives the title from ws.op and synthesizes an operationId", () => {
     const bare: WadlNode = { "@_name": "GET" };
     const op = buildNamedOperation({
       method: bare,
@@ -88,7 +88,7 @@ describe("buildNamedOperation", () => {
       pathParam: undefined,
       schemas,
     }) as Record<string, any>;
-    expect(op.summary).toBe("doThing operation");
+    expect(op.summary).toBe("Do thing");
     expect(op.description).toBeUndefined();
     expect(op.operationId).toBe("gadget-doThing");
     expect(op.parameters).toBeUndefined();
