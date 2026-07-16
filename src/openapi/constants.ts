@@ -73,6 +73,8 @@ export const EXAMPLE_BY_RESOURCE: Record<string, string> = {
   processor: "+processors/amd64",
   bug: "bugs/1",
   cve: "bugs/cve/2014-0160",
+  git_repository: "~launchpad/launchpad/+git/launchpad",
+  git_ref: "~launchpad/launchpad/+git/launchpad/+ref/master",
 };
 
 /** Resource types described specially by lazr.restful, excluded from paths. */
