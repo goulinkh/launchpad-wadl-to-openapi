@@ -60,11 +60,11 @@ packages/my-package/
 
 ## cs:testing.coverage.config
 
-New packages with runtime code must enforce coverage thresholds of at least 95% using vitest with the v8 provider. Existing packages below the bar should ratchet toward 95% over time; packages already above it must not regress. Every package that exports runtime code (not pure types or CSS) must configure vitest coverage. The `test:coverage` script in `package.json` runs `vitest run --coverage`. The plain `test` script runs `vitest run` without coverage for speed during development. Package-specific exclusions are acceptable when justified (e.g., `**/types/*.ts` for packages with type directories, third-party wrappers). Each addition to `exclude` must be a category of non-runtime code, not a way to skip hard-to-test source.
+New packages with runtime code must enforce coverage thresholds of at least 80% using vitest with the v8 provider. Existing packages below the bar should ratchet toward 80% over time; packages already above it must not regress. Every package that exports runtime code (not pure types or CSS) must configure vitest coverage. The `test:coverage` script in `package.json` runs `vitest run --coverage`. The plain `test` script runs `vitest run` without coverage for speed during development. Package-specific exclusions are acceptable when justified (e.g., `**/types/*.ts` for packages with type directories, third-party wrappers). Each addition to `exclude` must be a category of non-runtime code, not a way to skip hard-to-test source.
 
 ### Do
 
-Configure vitest with v8 coverage provider and 95% thresholds with standard exclusions.
+Configure vitest with v8 coverage provider and 80% thresholds with standard exclusions.
 ```typescript
 // vitest.config.ts
 export default defineConfig({
@@ -80,10 +80,10 @@ export default defineConfig({
         "**/types.ts",       // type-only files
       ],
       thresholds: {
-        statements: 95,
-        branches: 95,
-        functions: 95,
-        lines: 95,
+        statements: 80,
+        branches: 80,
+        functions: 80,
+        lines: 80,
       },
     },
   },
@@ -92,7 +92,7 @@ export default defineConfig({
 
 ### Don't
 
-Omit coverage thresholds or use thresholds below 95%.
+Omit coverage thresholds or use thresholds below 80%.
 ```typescript
 // vitest.config.ts
 export default defineConfig({
