@@ -35,10 +35,11 @@ const STANDARD_METHODS: Record<string, true> = {
  *
  * The service root maps to `/`. Top-level collections and singletons use their
  * real runtime URL from the service-root links (e.g. `/distros`, `/+git`,
- * `/people/+me`); other resource types use a templated path built from a real
- * example instance (e.g. `/{git_repository}/.../+git/{...}`) whose segment
- * variables are seeded with real values, so requests resolve as sent yet stay
- * editable. Standard read/write methods live on the base path, and each named
+ * `/people/+me`); other resource types use a templated path. Known resource
+ * types are seeded with a real example instance (e.g.
+ * `/{git_repository}/.../+git/{...}`); all others use the resource type id as
+ * a generic editable default so none of their WADL operations are omitted.
+ * Standard read/write methods live on the base path, and each named
  * operation is its own endpoint keyed by its `ws.op` value (e.g.
  * `/people?ws.op=find`) so it carries its own parameters and response schema.
  * Special (`service-root`, `HostedFile`, `ScalarValue`) and collection page
@@ -77,13 +78,10 @@ export default function buildPaths(
       base = `/${segment}`;
       pathParams = [];
     } else {
-      // Non-top-level entry types are reached only through a runtime link. Emit
-      // a callable endpoint only when a real example URL is known; its schema is
-      // still emitted in components even when no callable path is produced.
-      const example = EXAMPLE_BY_RESOURCE[rtId];
-      if (example === undefined) {
-        continue;
-      }
+      // Launchpad assigns entry URLs dynamically. Curated real examples keep
+      // common endpoints runnable; every other regular resource still needs a
+      // generic template so its WADL operations are not silently discarded.
+      const example = EXAMPLE_BY_RESOURCE[rtId] ?? rtId;
       ({ base, pathParams } = buildResourcePath(rtId, example));
     }
     const resourceTypeDoc = collectDocText(resourceType);

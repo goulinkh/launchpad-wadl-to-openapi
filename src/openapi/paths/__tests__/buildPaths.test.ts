@@ -30,7 +30,7 @@ describe("buildPaths", () => {
     });
   });
 
-  it("emits base and named-op endpoints only for addressable resources", () => {
+  it("emits base and named-op endpoints for every regular resource", () => {
     expect(Object.keys(paths).sort()).toEqual([
       "/",
       "/me",
@@ -38,14 +38,9 @@ describe("buildPaths", () => {
       "/people",
       "/people?ws.op=getByName",
       "/people?ws.op=newTeam",
+      "/{branch}",
+      "/{branch}?ws.op=getByPath",
     ]);
-  });
-
-  it("skips a non-addressable entry type (no real example URL)", () => {
-    // `branch` is a templated entry with no curated example, so no callable
-    // path is emitted (its schema is still produced, see buildSchemas tests).
-    expect(paths["/{branch}"]).toBeUndefined();
-    expect(paths["/{branch}?ws.op=getByPath"]).toBeUndefined();
   });
 
   it("keeps standard methods on the base path", () => {
@@ -123,10 +118,19 @@ describe("buildPaths", () => {
             { "@_id": "distribution-no-name" },
           ],
         },
-        // `widget` has no curated example -> non-addressable, skipped.
-        widget: {
-          "@_id": "widget",
-          method: [{ "@_id": "widget-get", "@_name": "GET" }],
+        // `source_package_publishing_history` has no curated example, but its
+        // operations must still be represented by a generic templated path.
+        source_package_publishing_history: {
+          "@_id": "source_package_publishing_history",
+          method: [
+            {
+              "@_id": "source_package_publishing_history-changelogUrl",
+              "@_name": "GET",
+              request: {
+                param: [{ "@_name": "ws.op", "@_fixed": "changelogUrl" }],
+              },
+            },
+          ],
         },
       },
       toplevel: {},
@@ -158,9 +162,18 @@ describe("buildPaths", () => {
       expect(paramNames(named.get as LooseOp)).toContain("distribution");
     });
 
-    it("skips a non-addressable entry type entirely", () => {
-      expect(Object.keys(manualPaths).some((k) => k.includes("widget"))).toBe(
-        false,
+    it("emits named operations without a curated resource example", () => {
+      const changelog = manualPaths[
+        "/{source_package_publishing_history}?ws.op=changelogUrl"
+      ] as Record<string, LooseOp>;
+      const get = changelog.get as LooseOp;
+      expect(get.operationId).toBe(
+        "source_package_publishing_history-changelogUrl",
+      );
+      const pathParam = get.parameters[0] as Record<string, any>;
+      expect(pathParam.name).toBe("source_package_publishing_history");
+      expect(pathParam.schema.default).toBe(
+        "source_package_publishing_history",
       );
     });
   });

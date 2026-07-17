@@ -53,10 +53,9 @@ export const EXAMPLE_BY_PARAM: Record<string, string> = {
  * Example URL segments for entry path parameters, keyed by resource-type id.
  *
  * Entry URLs are assigned at runtime, so these are known-good real values
- * (verified against api.launchpad.net) that make the addressable templated
- * entry endpoints (e.g. `/{distribution}`) runnable. Resource types that are
- * only reachable through a link (most entry types) have no stable standalone
- * URL and fall back to the type id.
+ * (verified against api.launchpad.net) that make common templated entry
+ * endpoints (e.g. `/{distribution}`) runnable. Resource types absent from this
+ * map use their type id as a generic editable default.
  */
 export const EXAMPLE_BY_RESOURCE: Record<string, string> = {
   distribution: "ubuntu",

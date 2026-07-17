@@ -20,9 +20,10 @@ describe("convertWadl", () => {
       "/people",
       "/people?ws.op=getByName",
       "/people?ws.op=newTeam",
+      "/{branch}",
+      "/{branch}?ws.op=getByPath",
     ]);
-    // Schemas are emitted for every type, including the non-addressable
-    // `branch` entry whose callable paths are skipped.
+    // Schemas and callable paths are emitted for every regular resource type.
     expect(Object.keys(doc.components.schemas).sort()).toEqual([
       "branch-diff",
       "branch-full",
@@ -32,6 +33,7 @@ describe("convertWadl", () => {
       "service-root-json",
     ]);
     expect(doc.tags).toEqual([
+      { name: "branch" },
       { name: "people" },
       { name: "person" },
       { name: "service-root" },
@@ -50,6 +52,8 @@ describe("convertWadl", () => {
       "/humans?ws.op=newTeam",
       "/people/+me",
       "/people/+me?ws.op=getMembers",
+      "/{branch}",
+      "/{branch}?ws.op=getByPath",
     ]);
   });
 
