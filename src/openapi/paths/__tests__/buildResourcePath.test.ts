@@ -50,4 +50,17 @@ describe("buildResourcePath", () => {
     expect(base).toBe("/+processors");
     expect(pathParams).toEqual([]);
   });
+
+  it("emits an editable placeholder with no default when no example is given", () => {
+    const { base, pathParams } = buildResourcePath(
+      "source_package_publishing_history",
+    );
+    expect(base).toBe("/{source_package_publishing_history}");
+    expect(pathParams).toHaveLength(1);
+    const [first] = pathParams as [OpenApiSchema];
+    expect(first.name).toBe("source_package_publishing_history");
+    expect(first.in).toBe("path");
+    expect(first.required).toBe(true);
+    expect(first.schema).not.toHaveProperty("default");
+  });
 });

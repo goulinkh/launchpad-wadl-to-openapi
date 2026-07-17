@@ -54,8 +54,9 @@ export const EXAMPLE_BY_PARAM: Record<string, string> = {
  *
  * Entry URLs are assigned at runtime, so these are known-good real values
  * (verified against api.launchpad.net) that make common templated entry
- * endpoints (e.g. `/{distribution}`) runnable. Resource types absent from this
- * map use their type id as a generic editable default.
+ * endpoints (e.g. `/{distribution}`) runnable out of the box. Resource types
+ * absent from this map are emitted as editable placeholder paths with no seeded
+ * default (see `buildResourcePath`), since they have no stable standalone URL.
  */
 export const EXAMPLE_BY_RESOURCE: Record<string, string> = {
   distribution: "ubuntu",

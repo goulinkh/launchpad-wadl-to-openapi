@@ -162,7 +162,7 @@ describe("buildPaths", () => {
       expect(paramNames(named.get as LooseOp)).toContain("distribution");
     });
 
-    it("emits named operations without a curated resource example", () => {
+    it("emits an editable placeholder path for a type without an example", () => {
       const changelog = manualPaths[
         "/{source_package_publishing_history}?ws.op=changelogUrl"
       ] as Record<string, LooseOp>;
@@ -172,9 +172,10 @@ describe("buildPaths", () => {
       );
       const pathParam = get.parameters[0] as Record<string, any>;
       expect(pathParam.name).toBe("source_package_publishing_history");
-      expect(pathParam.schema.default).toBe(
-        "source_package_publishing_history",
-      );
+      expect(pathParam.in).toBe("path");
+      expect(pathParam.required).toBe(true);
+      // No fabricated default: the URL is assigned by Launchpad at runtime.
+      expect(pathParam.schema).not.toHaveProperty("default");
     });
   });
 });

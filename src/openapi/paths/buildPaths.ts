@@ -78,11 +78,14 @@ export default function buildPaths(
       base = `/${segment}`;
       pathParams = [];
     } else {
-      // Launchpad assigns entry URLs dynamically. Curated real examples keep
-      // common endpoints runnable; every other regular resource still needs a
-      // generic template so its WADL operations are not silently discarded.
-      const example = EXAMPLE_BY_RESOURCE[rtId] ?? rtId;
-      ({ base, pathParams } = buildResourcePath(rtId, example));
+      // Launchpad assigns entry URLs dynamically. A curated real example keeps
+      // common endpoints runnable via a seeded default; without one, the
+      // resource still gets an editable placeholder path so its WADL operations
+      // are documented rather than silently discarded.
+      ({ base, pathParams } = buildResourcePath(
+        rtId,
+        EXAMPLE_BY_RESOURCE[rtId],
+      ));
     }
     const resourceTypeDoc = collectDocText(resourceType);
     const baseItem: OpenApiPathItem = {};
