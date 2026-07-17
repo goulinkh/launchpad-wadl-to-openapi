@@ -12,40 +12,43 @@ function defaults(params: OpenApiSchema[]): unknown[] {
 }
 
 describe("buildResourcePath", () => {
-  it("names a single-segment example after the resource type", () => {
-    const { base, pathParams } = buildResourcePath("distribution", "ubuntu");
+  it("names a single-variable template after the variable", () => {
+    const { base, pathParams } = buildResourcePath(
+      "distribution",
+      "{distribution=ubuntu}",
+    );
     expect(base).toBe("/{distribution}");
     expect(pathParams).toHaveLength(1);
     const [first] = pathParams as [OpenApiSchema];
     expect(first.name).toBe("distribution");
     expect(first.in).toBe("path");
     expect(first.required).toBe(true);
+    expect((first.schema as Record<string, unknown>).default).toBe("ubuntu");
   });
 
-  it("keeps `+`-prefixed markers literal and variabilizes the rest", () => {
+  it("keeps literal markers fixed and seeds named variables", () => {
     const { base, pathParams } = buildResourcePath(
       "git_repository",
-      "~launchpad/launchpad/+git/launchpad",
+      "{owner=~launchpad}/{project=launchpad}/+git/{repository=launchpad}",
     );
-    expect(base).toBe(
-      "/{git_repository_1}/{git_repository_2}/+git/{git_repository_3}",
-    );
+    expect(base).toBe("/{owner}/{project}/+git/{repository}");
     expect(pathParams.map((p) => p.name)).toEqual([
-      "git_repository_1",
-      "git_repository_2",
-      "git_repository_3",
+      "owner",
+      "project",
+      "repository",
     ]);
-    // The slashes between segments stay literal; only the segments are variable.
+    // The `+git` marker and the slashes between segments stay literal.
     expect(defaults(pathParams)).toEqual(["~launchpad", "launchpad", "launchpad"]);
   });
 
-  it("suffixes by position when several segments are variable", () => {
-    const { base, pathParams } = buildResourcePath("cve", "bugs/cve/2014-0160");
-    expect(base).toBe("/{cve_1}/{cve_2}/{cve_3}");
-    expect(defaults(pathParams)).toEqual(["bugs", "cve", "2014-0160"]);
+  it("keeps a fixed collection prefix literal, not an editable variable", () => {
+    const { base, pathParams } = buildResourcePath("cve", "bugs/cve/{cve=2014-0160}");
+    expect(base).toBe("/bugs/cve/{cve}");
+    expect(pathParams.map((p) => p.name)).toEqual(["cve"]);
+    expect(defaults(pathParams)).toEqual(["2014-0160"]);
   });
 
-  it("emits only a literal segment when it is a bare marker", () => {
+  it("emits only a literal segment when there is no variable", () => {
     const { base, pathParams } = buildResourcePath("processor", "+processors");
     expect(base).toBe("/+processors");
     expect(pathParams).toEqual([]);

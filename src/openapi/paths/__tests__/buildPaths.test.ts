@@ -118,8 +118,7 @@ describe("buildPaths", () => {
             { "@_id": "distribution-no-name" },
           ],
         },
-        // `source_package_publishing_history` has no curated example, but its
-        // operations must still be represented by a generic templated path.
+        // `source_package_publishing_history` has a curated composite example.
         source_package_publishing_history: {
           "@_id": "source_package_publishing_history",
           method: [
@@ -129,6 +128,17 @@ describe("buildPaths", () => {
               request: {
                 param: [{ "@_name": "ws.op", "@_fixed": "changelogUrl" }],
               },
+            },
+          ],
+        },
+        // `widget` has no curated example -> editable placeholder path.
+        widget: {
+          "@_id": "widget",
+          method: [
+            {
+              "@_id": "widget-poke",
+              "@_name": "GET",
+              request: { param: [{ "@_name": "ws.op", "@_fixed": "poke" }] },
             },
           ],
         },
@@ -162,16 +172,31 @@ describe("buildPaths", () => {
       expect(paramNames(named.get as LooseOp)).toContain("distribution");
     });
 
-    it("emits an editable placeholder path for a type without an example", () => {
+    it("keys a curated composite entry by literal markers and named variables", () => {
       const changelog = manualPaths[
-        "/{source_package_publishing_history}?ws.op=changelogUrl"
+        "/{distribution}/+archive/{archive}/+sourcepub/{id}?ws.op=changelogUrl"
       ] as Record<string, LooseOp>;
       const get = changelog.get as LooseOp;
       expect(get.operationId).toBe(
         "source_package_publishing_history-changelogUrl",
       );
-      const pathParam = get.parameters[0] as Record<string, any>;
-      expect(pathParam.name).toBe("source_package_publishing_history");
+      expect(paramNames(get)).toEqual(["distribution", "archive", "id"]);
+      const seg = (name: string): LooseOp =>
+        (get.parameters as LooseOp[]).find((p) => p.name === name) as LooseOp;
+      expect(seg("distribution").schema.default).toBe("ubuntu");
+      expect(seg("archive").schema.default).toBe("primary");
+      expect(seg("id").schema.default).toBe("18325396");
+    });
+
+    it("emits an editable placeholder path for a type without an example", () => {
+      const poke = manualPaths["/{widget}?ws.op=poke"] as Record<
+        string,
+        LooseOp
+      >;
+      const get = poke.get as LooseOp;
+      expect(get.operationId).toBe("widget-poke");
+      const pathParam = get.parameters[0] as LooseOp;
+      expect(pathParam.name).toBe("widget");
       expect(pathParam.in).toBe("path");
       expect(pathParam.required).toBe(true);
       // No fabricated default: the URL is assigned by Launchpad at runtime.

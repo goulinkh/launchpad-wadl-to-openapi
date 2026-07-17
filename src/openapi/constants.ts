@@ -50,31 +50,39 @@ export const EXAMPLE_BY_PARAM: Record<string, string> = {
 };
 
 /**
- * Example URL segments for entry path parameters, keyed by resource-type id.
+ * Templated example URLs for entry resource types, keyed by resource-type id.
  *
- * Entry URLs are assigned at runtime, so these are known-good real values
- * (verified against api.launchpad.net) that make common templated entry
- * endpoints (e.g. `/{distribution}`) runnable out of the box. Resource types
- * absent from this map are emitted as editable placeholder paths with no seeded
- * default (see `buildResourcePath`), since they have no stable standalone URL.
+ * Entry URLs are assigned at runtime, so these are known-good real instances
+ * (verified against api.launchpad.net) that make templated entry endpoints
+ * runnable out of the box. Each value is a slash-separated path where a segment
+ * is either a fixed literal (traversal markers like `+archive`, collection
+ * prefixes like `bugs`) or a named, seeded variable `{name=default}`. The name
+ * becomes the OpenAPI path-parameter name and the default its real value, so
+ * `/{distribution}/+archive/{archive}/+sourcepub/{id}` resolves as sent yet each
+ * variable stays editable (see `buildResourcePath`). Resource types absent from
+ * this map are emitted as editable placeholder paths with no seeded default,
+ * since they have no stable standalone URL.
  */
 export const EXAMPLE_BY_RESOURCE: Record<string, string> = {
-  distribution: "ubuntu",
-  project: "launchpad",
-  project_group: "launchpad-project",
-  project_series: "launchpad/trunk",
-  team: "~launchpad",
-  distro_series: "ubuntu/noble",
-  distro_arch_series: "ubuntu/noble/amd64",
-  archive: "ubuntu/+archive/primary",
-  distribution_source_package: "ubuntu/+source/bash",
-  source_package: "ubuntu/noble/+source/bash",
-  packageset: "package-sets/ubuntu/noble/core",
-  processor: "+processors/amd64",
-  bug: "bugs/1",
-  cve: "bugs/cve/2014-0160",
-  git_repository: "~launchpad/launchpad/+git/launchpad",
-  git_ref: "~launchpad/launchpad/+git/launchpad/+ref/master",
+  distribution: "{distribution=ubuntu}",
+  project: "{project=launchpad}",
+  project_group: "{project_group=launchpad-project}",
+  project_series: "{project=launchpad}/{series=trunk}",
+  team: "{team=~launchpad}",
+  distro_series: "{distribution=ubuntu}/{series=noble}",
+  distro_arch_series: "{distribution=ubuntu}/{series=noble}/{arch=amd64}",
+  archive: "{distribution=ubuntu}/+archive/{archive=primary}",
+  distribution_source_package: "{distribution=ubuntu}/+source/{source=bash}",
+  source_package: "{distribution=ubuntu}/{series=noble}/+source/{source=bash}",
+  packageset: "package-sets/{distribution=ubuntu}/{series=noble}/{packageset=core}",
+  processor: "+processors/{processor=amd64}",
+  bug: "bugs/{id=1}",
+  cve: "bugs/cve/{cve=2014-0160}",
+  git_repository: "{owner=~launchpad}/{project=launchpad}/+git/{repository=launchpad}",
+  git_ref:
+    "{owner=~launchpad}/{project=launchpad}/+git/{repository=launchpad}/+ref/{ref=master}",
+  source_package_publishing_history:
+    "{distribution=ubuntu}/+archive/{archive=primary}/+sourcepub/{id=18325396}",
 };
 
 /** Resource types described specially by lazr.restful, excluded from paths. */
