@@ -82,7 +82,7 @@ describe("buildNamedOperation", () => {
     });
   });
 
-  it("builds the documented source-id build-summary map response", () => {
+  it("uses permissive JSON for the undocumented source-id build-summary map", () => {
     const returnDoc =
       "A dict consisting of the overall status summaries for the given ids that belong in the archive.";
     const op = buildNamedOperation({
@@ -96,10 +96,7 @@ describe("buildNamedOperation", () => {
       description: returnDoc,
       content: {
         "application/json": {
-          schema: {
-            type: "object",
-            additionalProperties: { type: "object" },
-          },
+          schema: {},
         },
       },
     });

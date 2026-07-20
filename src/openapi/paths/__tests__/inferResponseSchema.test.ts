@@ -31,15 +31,12 @@ describe("inferResponseSchema", () => {
     },
   );
 
-  it("infers an object map from the reported build-summaries return doc", () => {
+  it("does not infer the undocumented build-summary value shape", () => {
     expect(
       inferResponseSchema(
         "A dict consisting of the overall status summaries for the given ids that belong in the archive.",
       ),
-    ).toEqual({
-      type: "object",
-      additionalProperties: { type: "object" },
-    });
+    ).toBeUndefined();
   });
 
   it("does not infer heterogeneous or undocumented return shapes", () => {
