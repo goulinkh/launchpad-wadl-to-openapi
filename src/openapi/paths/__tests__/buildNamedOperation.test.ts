@@ -41,6 +41,43 @@ describe("buildNamedOperation", () => {
     });
   });
 
+  it("infers a documented URL-string response without a WADL response", () => {
+    const returnDoc = "the .changes file URL for this source (a string).";
+    const op = buildNamedOperation({
+      method: { doc: { "#text": `Summary. return: ${returnDoc}` } },
+      wsOp: "changesFileUrl",
+      resourceTypeId: "source_package_publishing_history",
+      pathParams: [],
+      schemas,
+    }) as Record<string, any>;
+    expect(op.responses["200"]).toEqual({
+      description: returnDoc,
+      content: {
+        "application/json": {
+          schema: { type: "string", format: "uri", nullable: true },
+        },
+      },
+    });
+  });
+
+  it("uses permissive JSON for an unresolvable response representation", () => {
+    const returnDoc = "A dictionary mapping URLs to branches.";
+    const op = buildNamedOperation({
+      method: {
+        doc: { "#text": `Summary. return: ${returnDoc}` },
+        response: { representation: { "@_href": "#nonexistent" } },
+      },
+      wsOp: "findBranches",
+      resourceTypeId: "branches",
+      pathParams: [],
+      schemas,
+    }) as Record<string, any>;
+    expect(op.responses["200"]).toEqual({
+      description: returnDoc,
+      content: { "application/json": { schema: {} } },
+    });
+  });
+
   it("prepends the path param for a templated resource's named op", () => {
     const pathParam: OpenApiSchema = {
       name: "branch",
@@ -92,6 +129,9 @@ describe("buildNamedOperation", () => {
     expect(op.description).toBeUndefined();
     expect(op.operationId).toBe("gadget-doThing");
     expect(op.parameters).toBeUndefined();
-    expect(op.responses["200"]).toEqual({ description: "Successful response" });
+    expect(op.responses["200"]).toEqual({
+      description: "Successful response",
+      content: { "application/json": { schema: {} } },
+    });
   });
 });

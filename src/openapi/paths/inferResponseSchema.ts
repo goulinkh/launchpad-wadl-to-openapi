@@ -1,0 +1,25 @@
+import type { OpenApiSchema } from "../types.ts";
+
+const STRING_RETURN_PATTERN = /\ba string\b/i;
+const URI_RETURN_PATTERN = /\b(url|link)\b/i;
+const BOOLEAN_RETURN_PATTERN = /^\s*True if\b/i;
+
+/** Infer a response schema from a small, conservative return-doc whitelist. */
+export default function inferResponseSchema(
+  returnDoc: string | undefined,
+): OpenApiSchema | undefined {
+  if (returnDoc === undefined || returnDoc.trim().length === 0) {
+    return undefined;
+  }
+  if (STRING_RETURN_PATTERN.test(returnDoc)) {
+    const schema: OpenApiSchema = { type: "string", nullable: true };
+    if (URI_RETURN_PATTERN.test(returnDoc)) {
+      schema.format = "uri";
+    }
+    return schema;
+  }
+  if (BOOLEAN_RETURN_PATTERN.test(returnDoc)) {
+    return { type: "boolean", nullable: true };
+  }
+  return undefined;
+}

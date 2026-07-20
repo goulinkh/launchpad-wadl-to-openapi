@@ -3,11 +3,13 @@ import { FORM_MEDIA_TYPE } from "../constants.ts";
 import buildParamExample from "../param/buildParamExample.ts";
 import type { OpenApiOperation, OpenApiSchema } from "../types.ts";
 import collectDocText from "../xml/collectDocText.ts";
+import findReturnDoc from "../xml/findReturnDoc.ts";
 import readAttr from "../xml/readAttr.ts";
 import buildOkResponse from "./buildOkResponse.ts";
 import collectOpParams from "./collectOpParams.ts";
 import findResponseRef from "./findResponseRef.ts";
 import humanizeIdentifier from "./humanizeIdentifier.ts";
+import inferResponseSchema from "./inferResponseSchema.ts";
 
 /** Inputs for building one named operation's OpenAPI operation. */
 interface NamedOperationArgs {
@@ -90,6 +92,13 @@ export default function buildNamedOperation(
   if (parameters.length > 0) {
     operation.parameters = parameters;
   }
-  operation.responses = { "200": buildOkResponse(findResponseRef(method, schemas)) };
+  const responseRef = findResponseRef(method, schemas);
+  if (responseRef !== undefined) {
+    operation.responses = { "200": buildOkResponse(responseRef) };
+  } else {
+    const returnDoc = findReturnDoc(method);
+    const responseSchema = inferResponseSchema(returnDoc) ?? {};
+    operation.responses = { "200": buildOkResponse(responseSchema, returnDoc) };
+  }
   return operation;
 }
