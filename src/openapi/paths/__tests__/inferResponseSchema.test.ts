@@ -21,6 +21,27 @@ describe("inferResponseSchema", () => {
     );
   });
 
+  it.each(["source", "build", "upload", "binary"])(
+    "infers an array of URI strings for a collection of URLs for a %s",
+    (subject) => {
+      expect(inferResponseSchema(`A collection of URLs for this ${subject}.`)).toEqual({
+        type: "array",
+        items: { type: "string", format: "uri" },
+      });
+    },
+  );
+
+  it("infers an object map from the reported build-summaries return doc", () => {
+    expect(
+      inferResponseSchema(
+        "A dict consisting of the overall status summaries for the given ids that belong in the archive.",
+      ),
+    ).toEqual({
+      type: "object",
+      additionalProperties: { type: "object" },
+    });
+  });
+
   it("does not infer heterogeneous or undocumented return shapes", () => {
     expect(inferResponseSchema("A dictionary mapping URLs to branches.")).toBeUndefined();
     expect(inferResponseSchema("A tuple containing a boolean and a status.")).toBeUndefined();

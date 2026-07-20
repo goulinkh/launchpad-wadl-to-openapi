@@ -60,6 +60,51 @@ describe("buildNamedOperation", () => {
     });
   });
 
+  it("builds a documented collection-of-URLs response", () => {
+    const returnDoc = "A collection of URLs for this source.";
+    const op = buildNamedOperation({
+      method: { doc: { "#text": `Summary. return: ${returnDoc}` } },
+      wsOp: "sourceFileUrls",
+      resourceTypeId: "source_package_publishing_history",
+      pathParams: [],
+      schemas,
+    }) as Record<string, any>;
+    expect(op.responses["200"]).toEqual({
+      description: returnDoc,
+      content: {
+        "application/json": {
+          schema: {
+            type: "array",
+            items: { type: "string", format: "uri" },
+          },
+        },
+      },
+    });
+  });
+
+  it("builds the documented source-id build-summary map response", () => {
+    const returnDoc =
+      "A dict consisting of the overall status summaries for the given ids that belong in the archive.";
+    const op = buildNamedOperation({
+      method: { doc: { "#text": `Summary. return: ${returnDoc}` } },
+      wsOp: "getBuildSummariesForSourceIds",
+      resourceTypeId: "archive",
+      pathParams: [],
+      schemas,
+    }) as Record<string, any>;
+    expect(op.responses["200"]).toEqual({
+      description: returnDoc,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            additionalProperties: { type: "object" },
+          },
+        },
+      },
+    });
+  });
+
   it("uses permissive JSON for an unresolvable response representation", () => {
     const returnDoc = "A dictionary mapping URLs to branches.";
     const op = buildNamedOperation({
