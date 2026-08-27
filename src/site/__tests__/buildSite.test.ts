@@ -35,7 +35,7 @@ describe("buildSite", () => {
     const base = await makeDir();
     const outputDir = join(base, "site");
 
-    const result = await buildSite(outputDir, specs);
+    const result = await buildSite(outputDir, specs, "Docs");
 
     expect(Result.isOk(result)).toBe(true);
 
@@ -47,7 +47,7 @@ describe("buildSite", () => {
 
     const index = await readFile(join(outputDir, "index.html"), "utf8");
     expect(index).toContain("launchpad-1.0.openapi.yaml");
-    expect(index).toContain("1.0");
+    expect(index).toContain("<title>Docs</title>");
   });
 
   it("returns Err(SiteWriteError) when the output dir cannot be created", async () => {
@@ -56,7 +56,7 @@ describe("buildSite", () => {
     await writeFile(filePath, "i am a file", "utf8");
     const outputDir = join(filePath, "site");
 
-    const result = await buildSite(outputDir, specs);
+    const result = await buildSite(outputDir, specs, "Docs");
 
     expect(Result.isError(result)).toBe(true);
     if (Result.isError(result)) {
@@ -72,7 +72,7 @@ describe("buildSite", () => {
       { version: "1.0", filename: "sub/nested.yaml", content: "x" },
     ];
 
-    const result = await buildSite(outputDir, badSpecs);
+    const result = await buildSite(outputDir, badSpecs, "Docs");
 
     expect(Result.isError(result)).toBe(true);
     if (Result.isError(result)) {
@@ -86,7 +86,7 @@ describe("buildSite", () => {
     // Make index.html a directory so writing the file fails (EISDIR).
     await mkdir(join(outputDir, "index.html"));
 
-    const result = await buildSite(outputDir, []);
+    const result = await buildSite(outputDir, [], "Docs");
 
     expect(Result.isError(result)).toBe(true);
     if (Result.isError(result)) {

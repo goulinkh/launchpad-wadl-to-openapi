@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Result } from "better-result";
-import { INDEX_FILENAME, SITE_TITLE } from "./constants.ts";
+import { INDEX_FILENAME } from "./constants.ts";
 import { SiteWriteError } from "./errors.ts";
 import renderIndexHtml from "./renderIndexHtml.ts";
 import type { SiteSpec } from "./types.ts";
@@ -11,14 +11,15 @@ import type { SiteSpec } from "./types.ts";
  *
  * Creates the directory, writes each rendered spec under its filename, then
  * writes an `index.html` that mounts Scalar with every spec as a selectable
- * source. Returns a `SiteWriteError` if the directory or any file cannot be
- * written.
+ * source under `title`. Returns a `SiteWriteError` if the directory or any
+ * file cannot be written.
  *
  * @note Impure — creates a directory and writes files.
  */
 export default async function buildSite(
   outputDir: string,
   specs: SiteSpec[],
+  title: string,
 ): Promise<Result<void, SiteWriteError>> {
   return Result.gen(async function* () {
     yield* Result.await(
@@ -54,7 +55,7 @@ export default async function buildSite(
     yield* Result.await(
       Result.tryPromise({
         try: () =>
-          writeFile(indexPath, renderIndexHtml(sources, SITE_TITLE), "utf8"),
+          writeFile(indexPath, renderIndexHtml(sources, title), "utf8"),
         catch: (cause) =>
           new SiteWriteError({
             path: indexPath,

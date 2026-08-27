@@ -24,8 +24,10 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
-      - name: Generate Scalar site from launchpad.net
-        run: node src/index.ts site --output public
+      - name: Generate reference site for launchpad.net
+        run: npm run generate
+      - name: Generate reference site for qastaging.launchpad.net
+        run: npm run generate:qastaging
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

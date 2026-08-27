@@ -20,7 +20,8 @@
   },
   "scripts": {
     "start": "node src/index.ts",
-    "generate": "node src/index.ts site --output public",
+    "generate": "node src/index.ts site --instance launchpad.net --output public",
+    "generate:qastaging": "node src/index.ts site --instance qastaging.launchpad.net --output public/qastaging",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"

@@ -5,7 +5,10 @@ from a running instance, convert it to an **OpenAPI 3.0** specification, and
 publish an interactive **[Scalar](https://scalar.com)** API reference to GitHub
 Pages.
 
-- **Live reference:** https://goulinkh.github.io/launchpad-wadl-to-openapi/
+- **Live reference (production, `launchpad.net`):**
+  https://goulinkh.github.io/launchpad-wadl-to-openapi/
+- **Live reference (qastaging, `qastaging.launchpad.net`):**
+  https://goulinkh.github.io/launchpad-wadl-to-openapi/qastaging/
 - No Launchpad checkout required — it reads the live API description over HTTPS.
 
 ## Requirements
@@ -43,8 +46,12 @@ node src/index.ts --input development.wadl -o out.yaml
 ```sh
 # Build public/ with one spec per version + a Scalar index.html
 node src/index.ts site --output public
-npm run generate            # same thing
+npm run generate            # production, into public/
+npm run generate:qastaging  # qastaging, into public/qastaging/
 ```
+
+`--instance` selects the Launchpad instance and also names the generated page,
+so sites for different instances stay distinguishable when published together.
 
 ### Options
 
@@ -120,8 +127,9 @@ beside their source with shared fixtures in `testing/`.
 
 ## Deployment
 
-`.github/workflows/deploy.yml` runs on every push to `master`: it generates the
-Scalar site from `launchpad.net` and publishes it to GitHub Pages.
+`.github/workflows/deploy.yml` runs on every push to `main`: it generates two
+Scalar sites into one GitHub Pages artifact — `launchpad.net` at the site root
+and `qastaging.launchpad.net` under `/qastaging/` — and publishes it.
 `.github/workflows/ci.yml` runs typecheck and coverage on pushes and PRs.
 
 ## License

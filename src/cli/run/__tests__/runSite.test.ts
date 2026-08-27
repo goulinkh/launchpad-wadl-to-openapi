@@ -58,6 +58,20 @@ describe("runSite", () => {
     ]);
   });
 
+  it("titles the page after the requested instance", async () => {
+    const options = optionsSchema.parse({
+      command: "site",
+      instance: "qastaging.launchpad.net",
+      output: dir,
+      versions: "1.0",
+    });
+    const result = await runSite(options);
+    expect(Result.isOk(result)).toBe(true);
+    const index = await readFile(join(dir, "index.html"), "utf8");
+    const title = /<title>(.*)<\/title>/.exec(index)?.[1];
+    expect(title).toContain("qastaging.launchpad.net");
+  });
+
   it("falls back to the default site directory when no output is given", async () => {
     const cwd = process.cwd();
     process.chdir(dir);
